@@ -28,7 +28,7 @@ public class BailianGateway {
     private static final long EMBEDDING_TIMEOUT_MS = 620;
     private final RestTemplate http;
     private final ObjectMapper json;
-    private final HttpClient bounded = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(250)).build();
+    private final HttpClient bounded = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
     private final String host, key, model;
 
     public BailianGateway(RestTemplateBuilder builder,ObjectMapper json,@Value("${dining.ai.host:https://dashscope.aliyuncs.com}") String host,
