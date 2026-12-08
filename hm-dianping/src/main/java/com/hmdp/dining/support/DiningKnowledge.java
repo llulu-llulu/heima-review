@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.hmdp.dining.DiningCatalog;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -126,6 +127,8 @@ public class DiningKnowledge {
         List<String> lexical=HybridRanking.bm25(query,docs);
         List<String> ranked=lexical;
         String method="bm25";
+        String stageName="embedding";
+        Map<String,String> failure=Map.of();
         boolean rerankAttempted=false;
         if(!"bm25".equals(mode) && model.enabled() && !docs.isEmpty()) {
             try {
@@ -138,9 +141,14 @@ public class DiningKnowledge {
                     timing.put("embedding", elapsedMs(stage));
                 }
                 stage = System.nanoTime();
-                JsonNode points=qdrant.postForObject(collection+"/points/search",
-                        Map.of("vector",vector,"limit",20,"filter",filter),JsonNode.class);
-                timing.put("qdrant", elapsedMs(stage));
+                stageName = "qdrant";
+                JsonNode points;
+                try {
+                    points = qdrant.postForObject(collection+"/points/search",
+                            Map.of("vector",vector,"limit",20,"filter",filter),JsonNode.class);
+                } finally {
+                    timing.put("qdrant", elapsedMs(stage));
+                }
                 List<String> dense=new ArrayList<>();
                 for(JsonNode point:points.path("result")) dense.add(point.get("id").asText());
                 if(!dense.isEmpty()) {
@@ -162,6 +170,7 @@ public class DiningKnowledge {
                                 List<String> reranked = new ArrayList<>();
                                 rerankAttempted = true;
                                 stage = System.nanoTime();
+                                stageName = "reranking";
                                 try {
                                     JsonNode scores = budgeted ? model.rerankBounded(query, candidates, limit, remainingMs)
                                             : model.rerank(query, candidates, limit);
@@ -183,11 +192,12 @@ public class DiningKnowledge {
                 }
             } catch (RestClientException | IllegalStateException e) {
                 if (boundedEmbedding && "bm25".equals(method) && e instanceof ResourceAccessException) method += "+budget";
+                failure=Map.of("stage",stageName,"exception",NestedExceptionUtils.getMostSpecificCause(e).getClass().getSimpleName());
                 log.warn("Dining retrieval fallback: {}",e.getClass().getSimpleName());
             }
         }
         List<Map<String,String>> hits=ranked.stream().limit(limit).map(id->Map.of("documentId",id,"text",docs.get(id))).collect(Collectors.toList());
-        return Map.of("strategy",method,"references",hits,"rerankAttempted",rerankAttempted,"stageMs",timing);
+        return Map.of("strategy",method,"references",hits,"rerankAttempted",rerankAttempted,"stageMs",timing,"retrievalFailure",failure);
     }
 
     private static long elapsedMs(long started) {
