@@ -74,6 +74,7 @@ def retrieval_summary(rows):
         "mrr10": round(sum(1 / r["rank"] for r in rows if r["rank"]) / n, 5),
         "p95_ms": p95([r["ms"] for r in rows if r["valid"]]),
         "rerank_calls": sum(r["rerankAttempted"] is True for r in rows),
+        "rerank_successes": sum(r["strategy"] == "bm25+dense+rrf+rerank" for r in rows),
         "rerank_fallbacks": sum(r.get("fallback", False) for r in rows),
         "lexical_fallbacks": sum(r["strategy"] == "bm25+budget" for r in rows),
         "stage_p95_ms": {stage:p95([r["stageMs"][stage] for r in rows if stage in r.get("stageMs", {})])
@@ -128,8 +129,11 @@ async def main():
                     agreed = strategy == "bm25+dense+rrf+agreement" and attempted is False
                     fallback = mode == "budgeted" and (strategy == "bm25+dense+rrf+budget" or
                                                         (strategy == "bm25+dense+rrf" and attempted))
-                    lexical_fallback = mode == "budgeted" and strategy == "bm25+budget" and attempted is False
-                    valid = scoped and (reranked or (mode != "rerank" and agreed) or fallback or lexical_fallback)
+                    lexical_fallback = mode in ("budgeted", "hybrid-budgeted") and strategy == "bm25+budget" and attempted is False
+                    if mode == "hybrid-budgeted":
+                        valid = scoped and attempted is False and (strategy == "bm25+dense+rrf" or lexical_fallback)
+                    else:
+                        valid = scoped and (reranked or (mode != "rerank" and agreed) or fallback or lexical_fallback)
                     rank = ids.index(case["gold"]) + 1 if valid and case["gold"] in ids else 0
                     return {**case, "mode": mode, "strategy": strategy, "valid": valid, "scoped": scoped,
                             "rerankAttempted": attempted, "rank": rank, "references": ids,
@@ -154,7 +158,7 @@ async def main():
         retrieval = []
         if not args.policy_only:
             for trial in range(3):
-                modes = ["adaptive", "budgeted"] + (["rerank"] if trial == 0 else [])
+                modes = ["budgeted", "hybrid-budgeted"]
                 pairs = [(case, modes[(i+j+trial) % len(modes)]) for i, case in enumerate(evidence)
                          for j in range(len(modes))]
                 ranked = await asyncio.gather(*(search(mode, case) for case, mode in pairs))
