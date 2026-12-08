@@ -68,6 +68,8 @@ async def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--all-strategies", action="store_true",
                         help="Include dense, ordinary hybrid, adaptive and full reranking baselines.")
+    parser.add_argument("--concurrency-sweep", action="store_true",
+                        help="Measure bounded hybrid retrieval at increasing concurrency and after a burst.")
     options=parser.parse_args()
     questions=dataset()
     document_ids={q["gold"] for q in questions}
@@ -76,8 +78,8 @@ async def main():
     async with client() as s:
         token=(await accounts(s,1))[0]
         gate=asyncio.Semaphore(2)
-        async def rank(mode,q):
-            async with gate:
+        async def rank(mode,q,limiter=gate):
+            async with limiter:
                 at=time.perf_counter()
                 attempted=None
                 stages={}
@@ -110,9 +112,12 @@ async def main():
             return all(row["valid"] for row in rows)
         async def evaluate(mode):
             return report(mode,await asyncio.gather(*(rank(mode,q) for q in questions)))
-        await evaluate("bm25")
+        if not options.concurrency_sweep:
+            await evaluate("bm25")
         if not live:
             emit("bailian",{"status":"repository_secret_unavailable","cloud_requests":0})
+            if options.concurrency_sweep:
+                raise RuntimeError("The concurrency sweep requires live vector retrieval")
             return
         until=time.monotonic()+200
         while indexed()<40 and time.monotonic()<until:
@@ -121,6 +126,29 @@ async def main():
         if count!=40:
             emit("bailian",{"status":"index_incomplete","points":count})
             raise RuntimeError("Live retrieval evaluation requires all 40 indexed passages")
+        if options.concurrency_sweep:
+            selected=[q for q in questions if q["qid"].endswith(("-1","-3"))]
+            assert len(selected)==80
+            mode="hybrid-budgeted"
+            runs=[]
+            for level,label in ((2,"2"),(8,"8"),(16,"16"),(24,"24"),(2,"2-recovery")):
+                limiter=asyncio.Semaphore(level)
+                started=time.perf_counter()
+                rows=await asyncio.gather(*(rank(mode,q,limiter) for q in selected))
+                elapsed=time.perf_counter()-started
+                data=summarize(mode,rows)
+                runs.append(data)
+                save("rag-concurrency-"+label+"-per-query",rows)
+                emit("rag-concurrency-"+label,{**data,"concurrency":level,"duration_s":round(elapsed,3),
+                     "requests_per_s":round(len(rows)/elapsed,2),
+                     "p95_all_ms":p95([r["ms"] for r in rows])})
+                # Give upstream calls abandoned by timed-out clients a chance to drain.
+                await asyncio.sleep(3)
+            if not all(r["valid"]==len(selected) and r["rerank_attempts"]==0 for r in runs):
+                raise RuntimeError("The concurrency sweep returned unexpected response strategies")
+            if not runs[0]["dense_completed"] or not runs[-1]["dense_completed"]:
+                raise RuntimeError("No effective vector retrieval at baseline or after the burst")
+            return
         complete = True
         for mode in (("dense","hybrid") if options.all_strategies else ()):
             probe=await rank(mode,questions[0])

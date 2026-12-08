@@ -5,6 +5,7 @@ import com.hmdp.dining.DiningCatalog;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.NestedExceptionUtils;
+import org.springframework.http.HttpStatus;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -191,7 +192,7 @@ public class DiningKnowledge {
                     }
                 }
             } catch (RestClientException | IllegalStateException e) {
-                if (boundedEmbedding && "bm25".equals(method) && e instanceof ResourceAccessException) method += "+budget";
+                if (boundedEmbedding && "bm25".equals(method) && canDegrade(e)) method += "+budget";
                 failure=Map.of("stage",stageName,"exception",NestedExceptionUtils.getMostSpecificCause(e).getClass().getSimpleName());
                 log.warn("Dining retrieval fallback: {}",e.getClass().getSimpleName());
             }
@@ -202,5 +203,12 @@ public class DiningKnowledge {
 
     private static long elapsedMs(long started) {
         return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+    }
+
+    private static boolean canDegrade(RuntimeException failure) {
+        return failure instanceof ResourceAccessException
+                || failure instanceof HttpServerErrorException
+                || (failure instanceof HttpClientErrorException
+                    && ((HttpClientErrorException)failure).getStatusCode() == HttpStatus.TOO_MANY_REQUESTS);
     }
 }

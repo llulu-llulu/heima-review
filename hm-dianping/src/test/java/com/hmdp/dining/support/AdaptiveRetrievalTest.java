@@ -5,9 +5,12 @@ import org.junit.Before;
 import org.junit.Test;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 
 import java.util.Map;
 import java.util.List;
@@ -109,6 +112,19 @@ public class AdaptiveRetrievalTest {
         verify(model).embedBounded("refund");
         verify(model, never()).rerank(anyString(), anyList(), anyInt());
         verify(model, never()).rerankBounded(anyString(), anyList(), anyInt(), anyLong());
+        qdrant.verify();
+    }
+
+    @Test public void boundedHybridReportsFallbackWhenProviderRejectsTrafficOrIsUnavailable() {
+        when(model.embedBounded("refund")).thenThrow(
+                new HttpClientErrorException(HttpStatus.TOO_MANY_REQUESTS),
+                new HttpServerErrorException(HttpStatus.SERVICE_UNAVAILABLE));
+        for (int i = 0; i < 2; i++) {
+            Map<String,Object> result = knowledge.search(7, "refund", "hybrid-budgeted", 5);
+            assertEquals("bm25+budget", result.get("strategy"));
+            assertEquals(false, result.get("rerankAttempted"));
+            assertEquals(1, ((List<?>)result.get("references")).size());
+        }
         qdrant.verify();
     }
 }
