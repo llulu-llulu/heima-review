@@ -12,10 +12,23 @@
 | `DASHSCOPE_API_KEY` | Docker Compose 将环境中的百炼密钥传入应用。 |
 | `DASHSCOPE_HOST` | 可按百炼地域或工作空间设置服务地址。 |
 | `DINING_AI_MODEL` | 支持工具调用的聊天模型，默认为 qwen-plus。 |
+| `DINING_RETRIEVAL_MODE` | `auto` 默认全量重排，`adaptive` 根据两路首选是否一致跳过重排，`budgeted` 为向量化和重排设置 I/O 超时，缩小重排候选范围，超时时返回已有检索结果。 |
 | `DINING_INDEX_ENABLED=true` | 启动后台文档向量化，调用百炼会产生模型用量。 |
 | `DINING_TRANSPORT` | Compose 配置为 rocketmq。直接运行 Java 时默认 local，通过同一个事件表执行履约。设置 sync 可在请求内完成建单。 |
 
 启用百炼并打开索引开关后，重新执行 `docker compose up -d app`。后台将新增或变更的文档写入 Qdrant。未配置模型时仍可点餐、取消和使用关键词检索。修改示例菜品需在 `dining_manager` 中明确授权用户和门店；普通用户只能读取菜单。
+
+### 演示路径
+
+1. 在本地临时环境启动前，将 `DINING_DEMO_PAYMENT` 设为 `true`。在点餐页用右上角入口登录，测试手机号可使用 `13800007801`。点击发送验证码后再运行 Redis 查询命令。
+2. 打开门店 1 菜单。先选堂食，填写桌号并提交。刷新订单进入待支付后，点模拟支付并复制订单号。有百炼配置时，向客服输入「查询订单」及复制的订单号。
+3. 再下一笔外卖单，填写示例配送地址。进入待支付后取消，检查订单状态变为已取消。预约演示先请求可约时段，选择次日示例时段，再于界面确认。
+
+```powershell
+$env:DINING_DEMO_PAYMENT = 'true'
+docker compose up -d --build
+docker compose exec -T redis redis-cli GET login:code:13800007801
+```
 
 ## HTTP 入口
 
@@ -42,6 +55,17 @@ Nginx 使用 `/api` 前缀，后端直连使用表内路径。所有餐饮接口
 
 ## 一致性和故障恢复
 
+```mermaid
+flowchart TD
+    Reserve["订单意图与库存预留"] --> Outbox["MySQL outbox"]
+    Outbox --> Broker["RocketMQ 建单消息"]
+    Broker --> Pending["扣减库存，进入待支付"]
+    Pending --> Release["释放 Redis 预留"]
+    Pending --> Paid["支付完成"]
+    Pending --> Expired["延迟消息或扫描关闭超时单"]
+    Expired --> Restore["返还 MySQL 库存"]
+```
+
 - MySQL 先保存可重放的订单意图和事件。库存预留在有序 SKU 行锁下取得数据库库存快照，通过 Lua 一次校验整单、登记各菜品的临时占用。Redis 存的是尚未结转的预留量。接口中断后调度器接续未完成的事件。
 - RocketMQ 消费方持有订单行锁，校验状态，完成所有 SKU 的条件扣减，原子转为待支付。数据库事务提交时登记释放 Redis 预留和发送延迟消息的事件。释放脚本按订单执行一次。
 - 创建订单的消息重复到达时检查当前状态。发送方保留失败事件并退避重试，消费方按 RocketMQ 的重试策略进入 `%DLQ%dining-fulfillment`。排查时可按订单 ID 对照 `dining_order`、`dining_line` 和 `dining_event`。死信重放前检查订单是否已超时。
@@ -54,7 +78,11 @@ Nginx 使用 `/api` 前缀，后端直连使用表内路径。所有餐饮接口
 
 模型读取本次会话的上下文，将指代改写为独立查询后调用检索工具。查询订单由服务端绑定当前用户，只把状态、订单编号和金额交给模型。门店预约先返回包含时段和人数的待确认提案；确认时再次检查余位，在一个事务中创建预约和扣减座位。Redis 按用户、门店和会话保存限长历史，30 分钟过期。
 
+门店可在 `dining_knowledge` 使用明确的政策标题，例如 `漏送退款。` 后接规则正文，对应 `kind=refund`。支持 `送错退款。`、`夜间配送。` 和 `包间。`，分别使用 `refund`、`delivery` 和 `faq`。服务端识别相应问法后按当前门店的记录原文回答，并附版本化文档 ID。不同日期规则适用条件不明时会追问。用户用完整菜名询价时，从在售菜单读取价格并引用对应的菜品文档。重复标题交给通用检索处理，原有自由文本知识仍能被检索。
+
 ## 开发验证
+
+收尾验证覆盖 Broker 故障、死信重放、双实例缓存失效、客服政策引用和三轮百炼检索。报告附带 GitHub Actions 记录与原始附件。[发布验证报告](dining-release-validation.md)
 
 GitHub Actions 另起临时 Compose 环境运行 `scripts/dining-smoke.py`。该用例访问 Nginx 和 Spring Boot 的正式 HTTP 入口，经过真实 MySQL、Redis、RocketMQ 和 Qdrant。百炼使用确定性的 HTTP 测试服务，验证请求格式、引用和工具调用，避免产生云端用量。该脚本依赖全新的示例库存，只用于临时环境。
 
