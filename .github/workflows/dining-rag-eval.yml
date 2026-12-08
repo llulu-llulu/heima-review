@@ -37,7 +37,7 @@ jobs:
           if [ -n "$DASHSCOPE_API_KEY" ]; then export BENCH_INDEX=true; else export BENCH_INDEX=false; fi
           echo "BENCH_LIVE=$BENCH_INDEX" >> "$GITHUB_ENV"
           docker compose -f docker-compose.yml -f scripts/bench/compose.yml up -d --build --wait --wait-timeout 240
-      - run: python3 scripts/bench/rag.py --concurrency-sweep
+      - run: python3 scripts/bench/rag.py --cache-sweep
       - uses: actions/upload-artifact@v4
         if: always()
         with:

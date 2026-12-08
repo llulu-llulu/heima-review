@@ -53,6 +53,7 @@ def summarize(mode,rows):
             "rerank_successes":sum(r["strategy"]==STRATEGY["rerank"] for r in rows),
             "unknown_attempts":sum(r["rerank_attempted"] is None for r in rows),
             "lexical_fallbacks":sum(r["strategy"]=="bm25+budget" for r in rows),
+            "embedding_cache_hits":sum(r["cache_hit"] for r in rows),
             "dense_completed":len(vector_rows),
             "p95_with_dense_ms":p95([r["ms"] for r in vector_rows]),
             "p95_lexical_fallback_ms":p95([r["ms"] for r in rows if r["valid"] and r["strategy"]=="bm25+budget"]),
@@ -70,6 +71,8 @@ async def main():
                         help="Include dense, ordinary hybrid, adaptive and full reranking baselines.")
     parser.add_argument("--concurrency-sweep", action="store_true",
                         help="Measure bounded hybrid retrieval at increasing concurrency and after a burst.")
+    parser.add_argument("--cache-sweep", action="store_true",
+                        help="Compare cached and uncached bounded hybrid retrieval on repeated questions.")
     options=parser.parse_args()
     questions=dataset()
     document_ids={q["gold"] for q in questions}
@@ -84,6 +87,7 @@ async def main():
                 attempted=None
                 stages={}
                 failure={}
+                cache_hit=False
                 try:
                     args=urlencode({"shopId":SHOP,"query":q["question"],"mode":mode})
                     data=await api(s,"dining/benchmark/search?"+args,token)
@@ -92,11 +96,12 @@ async def main():
                     attempted=data["rerankAttempted"]
                     stages=data.get("stageMs",{})
                     failure=data.get("retrievalFailure",{})
+                    cache_hit=bool(data.get("embeddingCacheHit",False))
                     if mode in ("adaptive","budgeted"):
                         valid=(strategy==STRATEGY["rerank"] and attempted) or (strategy==STRATEGY["hybrid"]+"+agreement" and not attempted)
                         if mode=="budgeted":
                             valid=valid or strategy in ("bm25+budget", STRATEGY["hybrid"]+"+budget") or (strategy==STRATEGY["hybrid"] and attempted)
-                    elif mode=="hybrid-budgeted":
+                    elif mode in ("hybrid-budgeted","hybrid-budgeted-cached"):
                         valid=attempted is False and strategy in (STRATEGY["hybrid"],"bm25+budget")
                     else:
                         valid=strategy==STRATEGY[mode]
@@ -105,18 +110,18 @@ async def main():
                 except Exception as exc:
                     ids=[]; valid=False; pos=0; strategy=type(exc).__name__
                 return {**q,"ids":ids,"rank":pos,"valid":valid,"strategy":strategy,"rerank_attempted":attempted,
-                        "stage_ms":stages,"failure":failure,"ms":round((time.perf_counter()-at)*1000,2)}
+                        "stage_ms":stages,"failure":failure,"cache_hit":cache_hit,"ms":round((time.perf_counter()-at)*1000,2)}
         def report(mode,rows):
             save("rag-"+mode+"-per-query",rows)
             emit("rag-"+mode,summarize(mode,rows))
             return all(row["valid"] for row in rows)
         async def evaluate(mode):
             return report(mode,await asyncio.gather(*(rank(mode,q) for q in questions)))
-        if not options.concurrency_sweep:
+        if not (options.concurrency_sweep or options.cache_sweep):
             await evaluate("bm25")
         if not live:
             emit("bailian",{"status":"repository_secret_unavailable","cloud_requests":0})
-            if options.concurrency_sweep:
+            if options.concurrency_sweep or options.cache_sweep:
                 raise RuntimeError("The concurrency sweep requires live vector retrieval")
             return
         until=time.monotonic()+200
@@ -126,20 +131,26 @@ async def main():
         if count!=40:
             emit("bailian",{"status":"index_incomplete","points":count})
             raise RuntimeError("Live retrieval evaluation requires all 40 indexed passages")
-        if options.concurrency_sweep:
+        if options.concurrency_sweep or options.cache_sweep:
             selected=[q for q in questions if q["qid"].endswith(("-1","-3"))]
             assert len(selected)==80
-            mode="hybrid-budgeted"
             runs=[]
-            for level,label in ((2,"2"),(8,"8"),(16,"16"),(24,"24"),(2,"2-recovery")):
+            if options.cache_sweep:
+                steps=[(2,"cache-prime-1",True),(2,"cache-prime-2",True),
+                       (16,"uncached-16",False),(16,"cached-16",True),
+                       (24,"cached-24",True),(24,"uncached-24",False)]
+            else:
+                steps=[(n,"concurrency-"+key,False) for n,key in ((2,"2"),(8,"8"),(16,"16"),(24,"24"),(2,"2-recovery"))]
+            for level,label,cached in steps:
+                mode="hybrid-budgeted-cached" if cached else "hybrid-budgeted"
                 limiter=asyncio.Semaphore(level)
                 started=time.perf_counter()
                 rows=await asyncio.gather(*(rank(mode,q,limiter) for q in selected))
                 elapsed=time.perf_counter()-started
                 data=summarize(mode,rows)
                 runs.append(data)
-                save("rag-concurrency-"+label+"-per-query",rows)
-                emit("rag-concurrency-"+label,{**data,"concurrency":level,"duration_s":round(elapsed,3),
+                save("rag-"+label+"-per-query",rows)
+                emit("rag-"+label,{**data,"concurrency":level,"duration_s":round(elapsed,3),
                      "requests_per_s":round(len(rows)/elapsed,2),
                      "dense_requests_per_s":round(data["dense_completed"]/elapsed,2),
                      "p95_all_ms":p95([r["ms"] for r in rows])})
@@ -147,7 +158,9 @@ async def main():
                 await asyncio.sleep(3)
             if not all(r["valid"]==len(selected) and r["rerank_attempts"]==0 for r in runs):
                 raise RuntimeError("The concurrency sweep returned unexpected response strategies")
-            if not runs[0]["dense_completed"] or not runs[-1]["dense_completed"]:
+            if options.cache_sweep and not all(runs[i]["embedding_cache_hits"]>0 for i in (3,4)):
+                raise RuntimeError("No embedding cache hits in a warmed trial")
+            if options.concurrency_sweep and not (runs[0]["dense_completed"] and runs[-1]["dense_completed"]):
                 raise RuntimeError("No effective vector retrieval at baseline or after the burst")
             return
         complete = True

@@ -1,6 +1,8 @@
 package com.hmdp.dining.support;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.hmdp.dining.DiningCatalog;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,6 +22,8 @@ import java.util.stream.Collectors;
 @Service
 @Slf4j
 public class DiningKnowledge {
+    private final Cache<Map.Entry<Long,String>,JsonNode> queryEmbeddings = Caffeine.newBuilder()
+            .maximumSize(512).expireAfterWrite(Duration.ofMinutes(5)).build();
     private static final long RERANK_WINDOW_MS = 700;
     private final DiningCatalog catalog;
     private final JdbcTemplate db;
@@ -116,12 +120,13 @@ public class DiningKnowledge {
     }
 
     public Map<String,Object> search(long shop,String query,String mode,int limit) {
-        if (!List.of("auto","bm25","dense","hybrid","rerank","adaptive","budgeted","hybrid-budgeted").contains(mode) || limit<1 || limit>20)
+        if (!List.of("auto","bm25","dense","hybrid","rerank","adaptive","budgeted","hybrid-budgeted","hybrid-budgeted-cached").contains(mode) || limit<1 || limit>20)
             throw new IllegalArgumentException("无效的检索策略或条数");
         if(query==null || query.isBlank() || query.length()>1000) throw new IllegalArgumentException("查询内容无效");
         long started = System.nanoTime();
         boolean budgeted = "budgeted".equals(mode);
-        boolean budgetedHybrid = "hybrid-budgeted".equals(mode);
+        boolean cached = "hybrid-budgeted-cached".equals(mode);
+        boolean budgetedHybrid = cached || "hybrid-budgeted".equals(mode);
         boolean boundedEmbedding = budgeted || budgetedHybrid;
         Map<String,Long> timing = new LinkedHashMap<>();
         Map<String,String> docs=corpus(shop);
@@ -131,13 +136,24 @@ public class DiningKnowledge {
         String stageName="embedding";
         Map<String,String> failure=Map.of();
         boolean rerankAttempted=false;
+        boolean embeddingCacheHit=false;
         if(!"bm25".equals(mode) && model.enabled() && !docs.isEmpty()) {
             try {
                 Map<String,Object> filter=Map.of("must",List.of(Map.of("has_id",docs.keySet())));
                 long stage = System.nanoTime();
                 JsonNode vector;
                 try {
-                    vector = boundedEmbedding ? model.embedBounded(query) : model.embed(query);
+                    if (cached) {
+                        Map.Entry<Long,String> key = Map.entry(shop, query);
+                        vector = queryEmbeddings.getIfPresent(key);
+                        embeddingCacheHit = vector != null;
+                        if (!embeddingCacheHit) {
+                            vector = model.embedBounded(query);
+                            queryEmbeddings.put(key, vector);
+                        }
+                    } else {
+                        vector = boundedEmbedding ? model.embedBounded(query) : model.embed(query);
+                    }
                 } finally {
                     timing.put("embedding", elapsedMs(stage));
                 }
@@ -198,7 +214,8 @@ public class DiningKnowledge {
             }
         }
         List<Map<String,String>> hits=ranked.stream().limit(limit).map(id->Map.of("documentId",id,"text",docs.get(id))).collect(Collectors.toList());
-        return Map.of("strategy",method,"references",hits,"rerankAttempted",rerankAttempted,"stageMs",timing,"retrievalFailure",failure);
+        return Map.of("strategy",method,"references",hits,"rerankAttempted",rerankAttempted,"stageMs",timing,
+                "retrievalFailure",failure,"embeddingCacheHit",embeddingCacheHit);
     }
 
     private static long elapsedMs(long started) {

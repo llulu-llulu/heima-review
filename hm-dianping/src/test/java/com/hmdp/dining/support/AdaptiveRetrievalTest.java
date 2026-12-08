@@ -127,4 +127,16 @@ public class AdaptiveRetrievalTest {
         }
         qdrant.verify();
     }
+
+    @Test public void cachedHybridReusesAValidatedEmbeddingOnlyForTheSameShopAndQuery() {
+        doReturn(Map.of("a", "refund policy", "b", "delivery fee")).when(knowledge).corpus(8L);
+        qdrant.expect(org.springframework.test.web.client.ExpectedCount.times(3),
+                        requestTo("http://test/collections/dining_knowledge_v1/points/search"))
+                .andRespond(withSuccess("{\"result\":[{\"id\":\"a\"}]}", MediaType.APPLICATION_JSON));
+        assertEquals(false, knowledge.search(7, "refund", "hybrid-budgeted-cached", 5).get("embeddingCacheHit"));
+        assertEquals(true, knowledge.search(7, "refund", "hybrid-budgeted-cached", 5).get("embeddingCacheHit"));
+        assertEquals(false, knowledge.search(8, "refund", "hybrid-budgeted-cached", 5).get("embeddingCacheHit"));
+        verify(model, times(2)).embedBounded("refund");
+        qdrant.verify();
+    }
 }
