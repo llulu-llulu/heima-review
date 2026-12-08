@@ -66,7 +66,8 @@ def summarize(mode,rows):
 
 async def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("--all-strategies",action="store_true")
+    parser.add_argument("--all-strategies", action="store_true",
+                        help="Include dense, ordinary hybrid, adaptive and full reranking baselines.")
     options=parser.parse_args()
     questions=dataset()
     document_ids={q["gold"] for q in questions}
