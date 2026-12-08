@@ -1,6 +1,10 @@
 server:
   port: 8081
 spring:
+  task:
+    scheduling:
+      pool:
+        size: 4
   application:
     name: hmdp
   datasource:
