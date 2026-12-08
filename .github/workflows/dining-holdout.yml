@@ -1,0 +1,36 @@
+name: Dining multi-store holdout
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/dining-orders-rag]
+    paths: ['scripts/bench/dining-holdout.json', 'scripts/bench/dining_holdout.py', '.github/workflows/dining-holdout.yml']
+permissions:
+  contents: read
+jobs:
+  holdout:
+    runs-on: ubuntu-latest
+    environment: ${{ vars.DINING_AI_ENVIRONMENT }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+      - run: mvn -q -f hm-dianping/pom.xml package
+      - run: python3 -m pip install aiohttp==3.11.18
+      - name: Start isolated stack
+        env:
+          DASHSCOPE_API_KEY: ${{ secrets.DASHSCOPE_API_KEY || secrets.DINING_AI_KEY || secrets.BAILIAN_API_KEY || secrets.ALIYUN_BAILIAN_API_KEY }}
+          BENCH_INDEX: 'true'
+          DINING_RETRIEVAL_MODE: adaptive
+        run: |
+          if [ -z "$DASHSCOPE_API_KEY" ]; then echo "A repository or environment Bailian key is required."; exit 1; fi
+          docker compose -f docker-compose.yml -f scripts/bench/compose.yml up -d --build --wait --wait-timeout 240
+      - run: python3 scripts/bench/dining_holdout.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dining-holdout-results
+          path: bench-results/
