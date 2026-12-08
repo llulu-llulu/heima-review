@@ -10,6 +10,9 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.ResourceAccessException;
 
 import java.util.Map;
+import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.ArrayList;
 
 import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.*;
@@ -55,6 +58,34 @@ public class AdaptiveRetrievalTest {
         assertEquals("bm25+dense+rrf", result.get("strategy"));
         assertEquals(true, result.get("rerankAttempted"));
         verify(model).rerank(eq("refund"), anyList(), eq(5));
+        qdrant.verify();
+    }
+
+    @Test public void budgetedRerankCapsCandidatesAndKeepsRrfWhenProviderTimesOut() {
+        Map<String,String> docs = new LinkedHashMap<>();
+        docs.put("a", "refund policy");
+        var points = json.createArrayNode();
+        List<String> denseIds = new ArrayList<>();
+        for (int i = 0; i < 19; i++) {
+            String id = "d" + i;
+            docs.put(id, "delivery fee " + i);
+            denseIds.add(id);
+        }
+        denseIds.add("a");
+        denseIds.forEach(id -> points.addObject().put("id", id));
+        doReturn(docs).when(knowledge).corpus(7L);
+        qdrant.expect(requestTo("http://test/collections/dining_knowledge_v1/points/search"))
+                .andRespond(withSuccess(json.createObjectNode().set("result", points).toString(), MediaType.APPLICATION_JSON));
+        when(model.rerankBounded(eq("refund"), anyList(), eq(5), anyLong()))
+                .thenThrow(new ResourceAccessException("timeout"));
+
+        Map<String,Object> result = knowledge.search(7, "refund", "budgeted", 5);
+
+        verify(model).rerankBounded(eq("refund"), argThat(candidates -> candidates.size() == 10), eq(5),
+                longThat(ms -> ms >= 50 && ms <= 700));
+        assertEquals("bm25+dense+rrf", result.get("strategy"));
+        assertEquals(true, result.get("rerankAttempted"));
+        assertEquals(5, ((List<?>)result.get("references")).size());
         qdrant.verify();
     }
 }
