@@ -3,7 +3,11 @@ on:
   workflow_dispatch:
   push:
     branches: [feature/dining-orders-rag]
-    paths: ['scripts/bench/dining-holdout.json', 'scripts/bench/dining_holdout.py', '.github/workflows/dining-holdout.yml']
+    paths:
+      - 'scripts/bench/dining-holdout.json'
+      - 'scripts/bench/dining_holdout.py'
+      - 'hm-dianping/src/main/java/com/hmdp/dining/support/**'
+      - '.github/workflows/dining-holdout.yml'
 permissions:
   contents: read
 jobs:
