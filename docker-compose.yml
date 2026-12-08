@@ -131,7 +131,9 @@ services:
         condition: service_completed_successfully
     command: sh mqbroker -n namesrv:9876 -c /home/rocketmq/dining-broker.conf
     environment:
-      JAVA_OPT_EXT: "-Xms256m -Xmx256m -Xmn96m"
+      # The 4.x broker queries physical memory on first pull. Use its fixed JVM
+      # budget without the bundled JDK's cgroup-v2 metrics probe.
+      JAVA_OPT_EXT: "-XX:-UseContainerSupport -XX:ActiveProcessorCount=2 -Xms256m -Xmx256m -Xmn96m -XX:MaxDirectMemorySize=256m"
     volumes:
       - ./scripts/dining-broker.conf:/home/rocketmq/dining-broker.conf:ro
       - rocket-data:/home/rocketmq/store
