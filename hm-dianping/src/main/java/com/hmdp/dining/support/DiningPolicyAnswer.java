@@ -10,7 +10,7 @@ final class DiningPolicyAnswer {
     private static final Pattern MISSING_ITEM = Pattern.compile("漏送|少送|缺餐|漏掉|没送齐|没有送齐|没给|没送|少了|只收到");
     private static final Pattern WRONG_ITEM = Pattern.compile("送错|错送|给了别的|是别的菜|给成|送成|点.{1,12}却给|完全不同|菜.{0,5}和订单对不上|拍照前");
     private static final Pattern DELIVERY = Pattern.compile("配送|送餐|送到家|送上门|送餐上门|自提|取餐方式");
-    private static final Pattern DELIVERY_RULE = Pattern.compile("截止|几点|最迟|最后|什么时候|结束|晚上|夜间|自提|取餐方式");
+    private static final Pattern DELIVERY_RULE = Pattern.compile("截止|几点|最迟|最晚|最后|什么时候|什么时间|结束|晚上|夜间|自提|取餐方式");
     private static final Pattern PRIVATE_ROOM = Pattern.compile("包间|包厢|包房|独立.{0,4}房间");
     private static final Pattern FUTURE_DAY = Pattern.compile("下次|那天|当天");
     private static final Pattern DAY = Pattern.compile("周[一二三四五六日末]|星期[一二三四五六日天]|礼拜[一二三四五六日天]|工作日|[0-9]{1,2}月[0-9]{1,2}[日号]");
