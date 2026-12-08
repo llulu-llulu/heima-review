@@ -71,6 +71,7 @@ services:
       REDIS_PASSWORD: ""
       DINING_TRANSPORT: rocketmq
       DINING_NAMESRV: namesrv:9876
+      JAVA_TOOL_OPTIONS: "-Drocketmq.client.logUseSlf4j=true"
       DINING_QDRANT: http://qdrant:6333
       DINING_AI_KEY: ${DASHSCOPE_API_KEY:-}
       DINING_AI_HOST: ${DASHSCOPE_HOST:-https://dashscope.aliyuncs.com}

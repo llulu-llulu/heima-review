@@ -35,7 +35,7 @@
         <dependency>
             <groupId>org.apache.rocketmq</groupId>
             <artifactId>rocketmq-client</artifactId>
-            <version>4.9.8</version>
+            <version>4.9.6</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
