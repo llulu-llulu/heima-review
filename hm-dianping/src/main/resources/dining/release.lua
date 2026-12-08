@@ -1,6 +1,12 @@
-local items = redis.call('hgetall', KEYS[1])
-for i = 1, #items, 2 do
-    local left = redis.call('hincrby', KEYS[2], items[i], -tonumber(items[i+1]))
-    if left <= 0 then redis.call('hdel', KEYS[2], items[i]) end
+-- The last key is the shared SKU totals hash. Earlier keys are settled order holds.
+local totals = KEYS[#KEYS]
+local removed = 0
+for n = 1, #KEYS - 1 do
+    local items = redis.call('hgetall', KEYS[n])
+    for i = 1, #items, 2 do
+        local left = redis.call('hincrby', totals, items[i], -tonumber(items[i+1]))
+        if left <= 0 then redis.call('hdel', totals, items[i]) end
+    end
+    removed = removed + redis.call('del', KEYS[n])
 end
-return redis.call('del', KEYS[1])
+return removed

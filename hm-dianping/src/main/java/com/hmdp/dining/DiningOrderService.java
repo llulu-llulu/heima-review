@@ -5,6 +5,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
@@ -86,16 +87,25 @@ public class DiningOrderService {
         return List.of("dining:{inventory}:order:" + id,"dining:{inventory}:held");
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void reserve(String id) {
         if (!"ACCEPTED".equals(lock(id).get("status"))) return;
         List<String> args = new ArrayList<>();
+        List<Long> skus = new ArrayList<>();
+        boolean stockCanFill = true;
         for (Map<String,Object> line : lines(id)) {
             long sku = number(line,"sku_id");
             Long available = db.queryForObject("SELECT stock FROM dining_sku WHERE id=? FOR UPDATE",Long.class,sku);
+            skus.add(sku);
+            stockCanFill &= available >= number(line,"quantity");
             Collections.addAll(args,Long.toString(sku),line.get("quantity").toString(),String.valueOf(available));
         }
         Long ok = redis.execute(reserve,keys(id),args.toArray());
+        if (Long.valueOf(0).equals(ok) && stockCanFill) {
+            // A committed SQL debit may still be counted in Redis until its RELEASE event is processed.
+            releaseSettledHolds(skus);
+            ok = redis.execute(reserve,keys(id),args.toArray());
+        }
         if (ok == null) throw new IllegalStateException("库存预留结果未知");
         if (ok == 0) {
             db.update("UPDATE dining_order SET status='REJECTED' WHERE id=?",id);
@@ -131,6 +141,23 @@ public class DiningOrderService {
 
     public void release(String id) {
         redis.execute(release,keys(id));
+    }
+
+    private void releaseSettledHolds(List<Long> skus) {
+        String placeholders = String.join(",", Collections.nCopies(skus.size(), "?"));
+        List<String> orders = db.queryForList(
+                "SELECT DISTINCT e.order_id FROM dining_event e JOIN dining_order o ON o.id=e.order_id " +
+                "JOIN dining_line l ON l.order_id=e.order_id WHERE e.kind='RELEASE' " +
+                "AND o.status IN ('PENDING_PAYMENT','PAID','CANCELLED','REJECTED') " +
+                "AND l.sku_id IN (" + placeholders + ")", String.class, skus.toArray());
+        for (int start = 0; start < orders.size(); start += 100) {
+            List<String> batch = new ArrayList<>();
+            for (String order : orders.subList(start, Math.min(start + 100, orders.size()))) {
+                batch.add("dining:{inventory}:order:" + order);
+            }
+            batch.add("dining:{inventory}:held");
+            redis.execute(release, batch);
+        }
     }
 
     @Transactional(readOnly=true)

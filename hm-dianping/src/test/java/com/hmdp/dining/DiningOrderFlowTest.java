@@ -64,6 +64,23 @@ public class DiningOrderFlowTest {
         assertEquals(5,stock());
     }
 
+    @Test public void committedDebitWithPendingReleaseDoesNotRejectAvailableStock() {
+        DiningRequest form = request();
+        String settled = submit(form);
+        run(() -> orders.reserve(settled));
+        run(() -> orders.create(settled));
+        form.requestId = "next-checkout";
+        String next = submit(form);
+        List<String> nextKeys = List.of("dining:{inventory}:order:" + next, "dining:{inventory}:held");
+        when(redis.execute(any(RedisScript.class), eq(nextKeys), any())).thenReturn(0L, 1L);
+        run(() -> orders.reserve(next));
+        verify(redis).execute(any(RedisScript.class), eq(List.of("dining:{inventory}:order:" + settled, "dining:{inventory}:held")));
+        assertEquals("RESERVED", status(next));
+        run(() -> orders.create(next));
+        assertEquals("PENDING_PAYMENT", status(next));
+        assertEquals(1, stock());
+    }
+
     @Test public void stockShortageAndRequestConflictsDoNotPartiallyDeduct() {
         DiningRequest form=request(); String id=submit(form);
         form.destination="B2";

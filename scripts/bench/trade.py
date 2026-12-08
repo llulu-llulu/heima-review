@@ -65,6 +65,10 @@ async def cohort(s,tokens,label,shop_id,count,parallel,stock,observe=False):
         result["payable_observed_p95_ms"]=p95([r["seen_ms"] for r in valid])
     save(label+"-requests",rows)
     emit(label,result)
+    if not (result["reconciled"] and result["oversold_units"] == 0 and
+            result["distinct_ids"] == count and counts.get("PENDING_PAYMENT", 0) == min(stock, count)
+            and counts.get("REJECTED", 0) == max(0, count - stock)):
+        raise AssertionError(f"{label}: order totals or inventory failed reconciliation")
     return result
 
 
