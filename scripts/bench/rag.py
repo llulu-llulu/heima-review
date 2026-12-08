@@ -1,5 +1,6 @@
 """Evaluate the Java retrieval path using a frozen, single-relevant-passage collection."""
 import asyncio
+from collections import Counter
 import csv
 import hashlib
 import json
@@ -45,7 +46,10 @@ def summarize(rows):
     ranks=[r["rank"] for r in rows]
     return {"questions":len(rows),"valid":sum(r["valid"] for r in rows),"recall5":sum(0<x<=5 for x in ranks)/len(rows),
             "recall10":sum(0<x<=10 for x in ranks)/len(rows),"mrr10":round(sum(1/x for x in ranks if x)/len(rows),5),
-            "p95_ms":p95([r["ms"] for r in rows if r["valid"]]),"strategy_seen":sorted(set(r["strategy"] for r in rows))}
+            "p95_ms":p95([r["ms"] for r in rows if r["valid"]]),"strategy_seen":sorted(set(r["strategy"] for r in rows)),
+            "rerank_attempts":sum(r["rerank_attempted"] is True for r in rows),
+            "unknown_attempts":sum(r["rerank_attempted"] is None for r in rows),
+            "strategy_counts":dict(Counter(r["strategy"] for r in rows))}
 
 
 async def main():
@@ -58,21 +62,27 @@ async def main():
         async def rank(mode,q):
             async with gate:
                 at=time.perf_counter()
+                attempted=None
                 try:
                     args=urlencode({"shopId":SHOP,"query":q["question"],"mode":mode})
                     data=await api(s,"dining/benchmark/search?"+args,token)
                     ids=[row["documentId"] for row in data["references"]]
                     strategy=data["strategy"]
-                    valid=strategy==STRATEGY[mode]
+                    attempted=data["rerankAttempted"]
+                    if mode=="adaptive":
+                        valid=(strategy==STRATEGY["rerank"] and attempted) or (strategy==STRATEGY["hybrid"]+"+agreement" and not attempted)
+                    else:
+                        valid=strategy==STRATEGY[mode]
                     pos=(ids.index(q["gold"])+1) if valid and q["gold"] in ids else 0
                 except Exception as exc:
                     ids=[]; valid=False; pos=0; strategy=type(exc).__name__
-                return {**q,"ids":ids,"rank":pos,"valid":valid,"strategy":strategy,"ms":round((time.perf_counter()-at)*1000,2)}
-        async def evaluate(mode):
-            rows=await asyncio.gather(*(rank(mode,q) for q in questions))
+                return {**q,"ids":ids,"rank":pos,"valid":valid,"strategy":strategy,"rerank_attempted":attempted,"ms":round((time.perf_counter()-at)*1000,2)}
+        def report(mode,rows):
             save("rag-"+mode+"-per-query",rows)
             emit("rag-"+mode,summarize(rows))
             return all(row["valid"] for row in rows)
+        async def evaluate(mode):
+            return report(mode,await asyncio.gather(*(rank(mode,q) for q in questions)))
         await evaluate("bm25")
         if not live:
             emit("bailian",{"status":"repository_secret_unavailable","cloud_requests":0})
@@ -85,13 +95,21 @@ async def main():
             emit("bailian",{"status":"index_incomplete","points":count})
             raise RuntimeError("Live retrieval evaluation requires all 40 indexed passages")
         complete = True
-        for mode in ("dense","hybrid","rerank"):
+        for mode in ("dense","hybrid"):
             probe=await rank(mode,questions[0])
             if not probe["valid"]:
                 emit("rag-"+mode,{"status":"provider_or_index_unavailable","strategy_seen":probe["strategy"]})
                 complete = False
                 continue
             if not await evaluate(mode):
+                complete = False
+        # Alternate the order of the two policies across the frozen shuffle on the same runner.
+        paired = [(mode, q) for i, q in enumerate(questions)
+                  for mode in (("adaptive", "rerank") if i % 2 else ("rerank", "adaptive"))]
+        rows = await asyncio.gather(*(rank(mode, q) for mode, q in paired))
+        for policy in ("adaptive", "rerank"):
+            policy_rows = [row for (mode, _), row in zip(paired, rows) if mode == policy]
+            if not report(policy, policy_rows):
                 complete = False
         # Small live chat check on policy grounding and a dynamic shop lookup.
         examples=[]
