@@ -15,7 +15,7 @@ if stock == nil or stock <= 0 then
     return 1
 end
 
--- 2. 判断用户是否已经下过单，保证“一人一单”。
+-- 2. 判断用户是否已经下过单，保证"一人一单"。
 local order = redis.call("sismember", SECKILL_ORDER_KEY, user_id)
 if order == 1 then
     return 2
@@ -25,11 +25,11 @@ end
 redis.call("incrby", SECKILL_STOCK_KEY, -1)
 redis.call("sadd", SECKILL_ORDER_KEY, user_id)
 
--- 4. 把订单消息写入 Redis List 主队列，后台线程异步创建数据库订单。
-redis.call("rpush", "queue:order", cjson.encode({
-    id = order_id,
-    userId = user_id,
-    voucherId = voucher_id
-}))
+-- 4. 把订单消息写入 Redis Stream，后台消费者组异步创建数据库订单。
+redis.call("xadd", "stream:order", "*",
+    "id", order_id,
+    "userId", user_id,
+    "voucherId", voucher_id
+)
 
 return 0

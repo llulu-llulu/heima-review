@@ -11,10 +11,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class WebExceptionAdvice {
 
-    @ExceptionHandler(RuntimeException.class)
-    public Result handleRuntimeException(RuntimeException e) {
-        log.error(e.toString(), e);
-        return Result.fail("服务器异常");
+    @ExceptionHandler(IllegalArgumentException.class)
+    public Result handleIllegalArgumentException(IllegalArgumentException e) {
+        log.warn("illegal argument: {}", e.getMessage());
+        return Result.fail(e.getMessage());
     }
 
     @ExceptionHandler(DuplicateKeyException.class)
@@ -27,6 +27,12 @@ public class WebExceptionAdvice {
     public Result handleMethodArgumentNotValidException(MethodArgumentNotValidException e) {
         log.warn("invalid request argument: {}", e.getMessage());
         return Result.fail("请求参数不合法");
+    }
+
+    @ExceptionHandler(RuntimeException.class)
+    public Result handleRuntimeException(RuntimeException e) {
+        log.error(e.toString(), e);
+        return Result.fail("服务器异常");
     }
 
     @ExceptionHandler(Exception.class)

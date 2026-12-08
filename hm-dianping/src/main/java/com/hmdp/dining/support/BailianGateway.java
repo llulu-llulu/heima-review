@@ -1,0 +1,59 @@
+package com.hmdp.dining.support;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.http.*;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestTemplate;
+import java.time.Duration;
+import java.util.*;
+
+@Component
+public class BailianGateway {
+    private final RestTemplate http;
+    private final String host, key, model;
+
+    public BailianGateway(RestTemplateBuilder builder,@Value("${dining.ai.host:https://dashscope.aliyuncs.com}") String host,
+            @Value("${dining.ai.key:}") String key,@Value("${dining.ai.model:qwen-plus}") String model) {
+        http=builder.setConnectTimeout(Duration.ofSeconds(4)).setReadTimeout(Duration.ofSeconds(30)).build();
+        this.host=host;
+        this.key=key;
+        this.model=model;
+    }
+
+    public boolean enabled() { return !key.isBlank(); }
+
+    private JsonNode call(String path,Map<String,Object> payload) {
+        if (!enabled()) throw new IllegalArgumentException("客服模型尚未配置");
+        HttpHeaders headers=new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(key);
+        return http.postForObject(host+path,new HttpEntity<>(payload,headers),JsonNode.class);
+    }
+
+    public JsonNode chat(List<?> messages,List<?> tools) {
+        Map<String,Object> body=new HashMap<>();
+        body.put("model",model);
+        body.put("messages",messages);
+        body.put("temperature",0);
+        if (!tools.isEmpty()) body.put("tools",tools);
+        JsonNode message=call("/compatible-mode/v1/chat/completions",body).at("/choices/0/message");
+        if (message.isMissingNode()) throw new IllegalStateException("百炼没有返回消息");
+        return message;
+    }
+
+    public JsonNode embed(String text) {
+        JsonNode vector=call("/compatible-mode/v1/embeddings",Map.of("model","text-embedding-v3","input",text,"dimensions",1024))
+                .at("/data/0/embedding");
+        if (!vector.isArray() || vector.size()!=1024) throw new IllegalStateException("向量维数不匹配");
+        return vector;
+    }
+
+    public JsonNode rerank(String query,List<String> candidates) {
+        JsonNode result=call("/compatible-api/v1/reranks",Map.of("model","qwen3-rerank","query",query,"documents",candidates,
+                "top_n",Math.min(5,candidates.size()))).path("results");
+        if (!result.isArray()) throw new IllegalStateException("百炼没有返回排序结果");
+        return result;
+    }
+}

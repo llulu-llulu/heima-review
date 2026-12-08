@@ -38,32 +38,37 @@ public class CacheClient {
         RedisData redisData = new RedisData();
         redisData.setData(value);
         redisData.setExpireTime(LocalDateTime.now().plusSeconds(timeUnit.toSeconds(expireTime)));
-        stringRedisTemplate.opsForValue().set(key, JSONUtil.toJsonStr(redisData));
+        long logicalSeconds = Math.max(1, timeUnit.toSeconds(expireTime));
+        long physicalSeconds = logicalSeconds * 3 + java.util.concurrent.ThreadLocalRandom.current().nextLong(logicalSeconds);
+        stringRedisTemplate.opsForValue().set(key, JSONUtil.toJsonStr(redisData), physicalSeconds, TimeUnit.SECONDS);
     }
+
+    private static final String NULL_SENTINEL = "NULL";
 
     public <R,ID>R queryWithPassThrough(String keyPrefix, ID id, Class<R> clazz, Function<ID,R> dbFallback, Long expireTime, TimeUnit timeUnit) {
         // 从redis中查询
         String key = keyPrefix + id;
         String valueStr = stringRedisTemplate.opsForValue().get(key);
         if (StrUtil.isNotEmpty(valueStr)) {
-            // 如果redis中有，直接返回（需要反序列化，这里简化处理）
+            // 命中空值哨兵，说明数据库中不存在
+            if (NULL_SENTINEL.equals(valueStr)) {
+                return null;
+            }
+            // 如果redis中有有效数据，直接返回
             R r = JSONUtil.toBean(valueStr, clazz);
             return r;
         }
 
-        if (valueStr != null) {
-            return null;
-        }
-
+        // valueStr 为 null 说明缓存未命中
         // 从数据库中查询
         R r = dbFallback.apply(id);
         if (r == null) {
-            //将空值写入redis
-            stringRedisTemplate.opsForValue().set(key, "", expireTime, timeUnit);
+            // 将空值哨兵写入redis，防止缓存穿透
+            stringRedisTemplate.opsForValue().set(key, NULL_SENTINEL, expireTime, timeUnit);
             return null;
         }
 
-        // 将查询到的商铺信息写入redis（需要序列化）
+        // 将查询到的数据写入redis（需要序列化）
         this.set(key, r, expireTime, timeUnit);
         return r;
     }
@@ -72,8 +77,22 @@ public class CacheClient {
         // 从redis中查询
         String key = keyPrefix + id;
         String valueStr = stringRedisTemplate.opsForValue().get(key);
+
+        // 缓存未命中：回源数据库并写入缓存（含 null sentinel 防穿透）
         if (StrUtil.isBlank(valueStr)) {
-            // 如果redis中为空，说明数据库中也没有，返回null
+            R r = dbFallback.apply(id);
+            if (r == null) {
+                // 空值哨兵，防止缓存穿透
+                stringRedisTemplate.opsForValue().set(key, NULL_SENTINEL, CACHE_NULL_TTL, TimeUnit.MINUTES);
+                return null;
+            }
+            // 写入逻辑过期缓存
+            this.setLogicalExpire(key, r, expireTime, timeUnit);
+            return r;
+        }
+
+        // 命中空值哨兵
+        if (NULL_SENTINEL.equals(valueStr)) {
             return null;
         }
 
@@ -91,7 +110,8 @@ public class CacheClient {
         //6.缓存重速
         //6.1.获取互斥锁
         String lockKey = LOCK_SHOP_KEY + id;
-        boolean isLock = tryLock(lockKey);
+        String token = java.util.UUID.randomUUID().toString();
+        boolean isLock = tryLock(lockKey, token);
 
         //6.2.判断是否获取锁成功
         if (isLock) {
@@ -100,13 +120,18 @@ public class CacheClient {
                 try {
                     //查询数据库
                     R r1 = dbFallback.apply(id);
-                    //写入redis
-                    this.setLogicalExpire(key, r1, expireTime, timeUnit);
+                    if (r1 == null) {
+                        // 数据已删除，写入空值哨兵
+                        stringRedisTemplate.opsForValue().set(key, NULL_SENTINEL, CACHE_NULL_TTL, TimeUnit.MINUTES);
+                    } else {
+                        //写入redis
+                        this.setLogicalExpire(key, r1, expireTime, timeUnit);
+                    }
                 } catch (Exception e) {
                     throw new RuntimeException(e);
                 }finally {
                     // 释放锁
-                    unlock(lockKey);
+                    unlock(lockKey, token);
                 }
             });
             return r;
@@ -115,17 +140,25 @@ public class CacheClient {
         return r;
     }
 
+    // 供缓存预热使用：主动填充逻辑过期缓存
+    public <ID> void warmUpLogicalExpire(String keyPrefix, ID id, Object value, Long expireTime, TimeUnit timeUnit) {
+        String key = keyPrefix + id;
+        this.setLogicalExpire(key, value, expireTime, timeUnit);
+    }
+
     //互斥锁
-    private boolean tryLock(String key) {
+    private boolean tryLock(String key, String token) {
         // 尝试获取锁
-        Boolean lock = stringRedisTemplate.opsForValue().setIfAbsent(key, "1", LOCK_SHOP_TTL, TimeUnit.MINUTES);
+        Boolean lock = stringRedisTemplate.opsForValue().setIfAbsent(key, token, LOCK_SHOP_TTL, TimeUnit.MINUTES);
         // 返回是否获取到锁
         return BooleanUtil.isTrue(lock);
     }
 
     // 释放锁
-    private void unlock(String key) {
-        stringRedisTemplate.delete(key);
+    private void unlock(String key, String token) {
+        String lua = "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) end return 0";
+        stringRedisTemplate.execute(new org.springframework.data.redis.core.script.DefaultRedisScript<>(lua, Long.class),
+                java.util.Collections.singletonList(key), token);
     }
 
 }

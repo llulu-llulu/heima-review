@@ -17,27 +17,52 @@ import java.util.UUID;
 @RequestMapping("upload")
 public class UploadController {
 
+    private static final long MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+    private static final java.util.Set<String> ALLOWED_EXTENSIONS = java.util.Set.of("jpg", "jpeg", "png", "gif", "webp");
+
     @PostMapping("blog")
     public Result uploadImage(@RequestParam("file") MultipartFile image) {
+        // 校验文件是否为空
+        if (image.isEmpty()) {
+            return Result.fail("上传文件不能为空");
+        }
+        // 校验文件大小
+        if (image.getSize() > MAX_FILE_SIZE) {
+            return Result.fail("文件大小不能超过 5MB");
+        }
+        // 校验文件类型
+        String originalFilename = image.getOriginalFilename();
+        if (originalFilename == null || originalFilename.isEmpty()) {
+            return Result.fail("文件名不能为空");
+        }
+        String suffix = cn.hutool.core.util.StrUtil.subAfter(originalFilename, ".", true).toLowerCase();
+        if (!ALLOWED_EXTENSIONS.contains(suffix)) {
+            return Result.fail("仅支持 jpg/jpeg/png/gif/webp 格式的图片");
+        }
         try {
-            // 获取原始文件名称
-            String originalFilename = image.getOriginalFilename();
             // 生成新文件名
             String fileName = createNewFileName(originalFilename);
+            // 确保目录存在
+            File dest = new File(SystemConstants.IMAGE_UPLOAD_DIR, fileName);
+            dest.getParentFile().mkdirs();
             // 保存文件
-            image.transferTo(new File(SystemConstants.IMAGE_UPLOAD_DIR, fileName));
-            // 返回结果
+            image.transferTo(dest);
             log.debug("文件上传成功，{}", fileName);
             return Result.ok(fileName);
         } catch (IOException e) {
+            log.error("文件上传失败", e);
             throw new RuntimeException("文件上传失败", e);
         }
     }
 
-    @GetMapping("/blog/delete")
+    @DeleteMapping("/blog/delete")
     public Result deleteBlogImg(@RequestParam("name") String filename) {
+        // 防止路径遍历攻击
+        if (filename.contains("..") || filename.contains("/") || filename.contains("\\")) {
+            return Result.fail("非法文件路径");
+        }
         File file = new File(SystemConstants.IMAGE_UPLOAD_DIR, filename);
-        if (file.isDirectory()) {
+        if (file.isDirectory() || !file.exists()) {
             return Result.fail("错误的文件名称");
         }
         FileUtil.del(file);

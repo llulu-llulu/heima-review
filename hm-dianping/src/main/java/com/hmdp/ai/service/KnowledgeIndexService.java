@@ -15,6 +15,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 @Service
@@ -23,6 +24,11 @@ public class KnowledgeIndexService {
     private final IShopService shopService;
     private final IVoucherService voucherService;
     private final IBlogService blogService;
+
+    // 内存缓存：避免每次 search 都从 DB 全量加载
+    private volatile List<KnowledgeDocument> cachedDocuments;
+    private final AtomicLong cacheTimestamp = new AtomicLong(0);
+    private static final long CACHE_TTL_MS = 60_000; // 60 秒缓存
 
     public KnowledgeIndexService(IShopService shopService, IVoucherService voucherService, IBlogService blogService) {
         this.shopService = shopService;
@@ -35,12 +41,25 @@ public class KnowledgeIndexService {
         shopService.list().forEach(shop -> documents.add(fromShop(shop)));
         voucherService.list().forEach(voucher -> documents.add(fromVoucher(voucher)));
         blogService.list().forEach(blog -> documents.add(fromBlog(blog)));
+        // 更新缓存
+        cachedDocuments = documents;
+        cacheTimestamp.set(System.currentTimeMillis());
         return documents;
+    }
+
+    /**
+     * 获取索引文档列表，带 60 秒内存缓存，避免每次搜索都查库。
+     */
+    private List<KnowledgeDocument> getOrRebuildDocuments() {
+        if (cachedDocuments != null && (System.currentTimeMillis() - cacheTimestamp.get()) < CACHE_TTL_MS) {
+            return cachedDocuments;
+        }
+        return rebuild();
     }
 
     public List<KnowledgeDocument> search(String question, Long typeId, int limit) {
         String normalizedQuestion = normalize(question);
-        return rebuild().stream()
+        return getOrRebuildDocuments().stream()
                 .filter(document -> typeId == null || !document.getDocType().equals("shop") || document.getTags().contains("type:" + typeId))
                 .peek(document -> document.setScore(score(document, normalizedQuestion)))
                 .filter(document -> document.getScore() > 0)

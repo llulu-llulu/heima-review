@@ -1,6 +1,5 @@
 package com.hmdp.utils;
 
-import com.hmdp.entity.Voucher;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -31,7 +30,12 @@ public class RedisIdWorker {
         //2,1获取当前日期 精确到天
         String date=now.format(DateTimeFormatter.ofPattern("yyyyMMdd"));
         //2.2生成序列号
-        long count= stringRedisTemplate.opsForValue().increment("icr:"+keyPrefix+":"+date);
+        String redisKey = "incr:" + keyPrefix + ":" + date;
+        long count = stringRedisTemplate.opsForValue().increment(redisKey);
+        // 设置 key 过期时间为 2 天，防止 Redis 内存泄漏
+        if (count == 1) {
+            stringRedisTemplate.expire(redisKey, 2, java.util.concurrent.TimeUnit.DAYS);
+        }
         //2.3拼接时间戳和序列号
         return timeStamp << COUNT_BITS | count;
     }

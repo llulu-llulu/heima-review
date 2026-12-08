@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>门店点餐</title>
+<style>
+:root{font-family:"Microsoft YaHei",system-ui,sans-serif;color:#292c27;background:#f5f3ed}*{box-sizing:border-box}body{max-width:980px;margin:0 auto;padding:28px 18px}header,section{padding:20px 24px;background:#fff;border:1px solid #dedfd4;border-radius:12px;margin-bottom:14px}header, .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;background:#203f36;color:white}header a{color:white}h1,h2,p{margin:0 0 12px}h1{margin:0;font-size:25px}h2{font-size:19px}label{display:inline-grid;gap:4px}input,select,button{font:inherit;padding:8px;border:1px solid #b9c3ba;border-radius:6px}button{cursor:pointer;background:#246449;color:white;border:0}button:disabled{opacity:.5}li{margin:12px 0}article{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px 0;border-bottom:1px solid #ecebe7}article input{width:64px}.muted{color:#5b665d;font-size:14px}output{display:block;white-space:pre-wrap;margin-top:10px}#status{color:#793a17}.layout{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}@media(max-width:700px){.layout{grid-template-columns:1fr}}strong{display:block;margin-bottom:5px}button:focus-visible,input:focus-visible{outline:3px solid #dba758}
+</style>
+<header><h1>门店点餐</h1><a href="/login.html">登录账号</a></header>
+<section><div class="row"><label>门店编号<input id="shop" value="1" type="number" min="1"></label><button id="load">查看菜单</button></div><output id="status" role="status"></output></section>
+<div class="layout"><section><h2>菜单</h2><div id="menu"></div><div class="row"><label>就餐方式<select id="mode"><option value="DINE_IN">堂食</option><option value="DELIVERY">外卖</option></select></label><label><span id="destinationLabel">桌号</span><input id="destination" maxlength="250"></label></div><p></p><button id="submit">提交订单</button></section>
+<section><h2>我的订单</h2><label>订单号<input id="order" size="34"></label><div class="row"><button id="refresh">查询</button><button id="pay">模拟支付</button><button id="cancel">取消订单</button></div><output id="orderInfo" aria-live="polite"></output></section></div>
+<section><h2>门店客服</h2><label style="width:100%">问题<input id="question" maxlength="1000" placeholder="这家店可以取消未支付订单吗？"></label><p></p><div class="row"><button id="chat">询问客服</button><button id="search">搜索知识库</button></div><output id="answer" aria-live="polite"></output><div id="confirmations"></div></section>
+<script src="/dining.js" defer></script>
+</html>

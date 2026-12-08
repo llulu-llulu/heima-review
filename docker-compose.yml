@@ -1,0 +1,146 @@
+services:
+  # ==================== MySQL ====================
+  mysql:
+    image: mysql:5.7
+    container_name: hmdp-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-1234}
+      MYSQL_DATABASE: ${DB_NAME:-hmdp}
+      TZ: Asia/Shanghai
+    ports:
+      - "${DB_PORT:-3307}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./hmdp.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./hm-dianping/src/main/resources/db/index_optimization.sql:/docker-entrypoint-initdb.d/02-index.sql:ro
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --default-time-zone=+08:00
+      --max-connections=200
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_PASSWORD:-1234}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - hmdp-net
+
+  # ==================== Redis ====================
+  redis:
+    image: redis:7-alpine
+    container_name: hmdp-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6380}:6379"
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - hmdp-net
+
+  # ==================== Spring Boot App ====================
+  app:
+    build:
+      context: ./hm-dianping
+      dockerfile: Dockerfile
+    container_name: hmdp-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-hmdp}
+      DB_USERNAME: ${DB_USERNAME:-root}
+      DB_PASSWORD: ${DB_PASSWORD:-1234}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ""
+      DINING_TRANSPORT: rocketmq
+      DINING_NAMESRV: namesrv:9876
+      DINING_QDRANT: http://qdrant:6333
+      DINING_AI_KEY: ${DASHSCOPE_API_KEY:-}
+      DINING_AI_HOST: ${DASHSCOPE_HOST:-https://dashscope.aliyuncs.com}
+      DINING_AI_MODEL: ${DINING_AI_MODEL:-qwen-plus}
+      DINING_INDEX_ENABLED: ${DINING_INDEX_ENABLED:-false}
+      DINING_DEMO_PAYMENT: ${DINING_DEMO_PAYMENT:-false}
+      JAVA_OPTS: "-Xms256m -Xmx512m"
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8081/shop-type/list || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    networks:
+      - hmdp-net
+
+  # ==================== Nginx (Frontend + Reverse Proxy) ====================
+  nginx:
+    image: nginx:1.18-alpine
+    container_name: hmdp-nginx
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./nginx/conf/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx-1.18.0/html/hmdp:/usr/share/nginx/html/hmdp:ro
+      - ./nginx:/usr/share/nginx/dining:ro
+    networks:
+      - hmdp-net
+
+  namesrv:
+    image: apache/rocketmq:4.9.6
+    command: sh mqnamesrv
+    environment:
+      JAVA_OPT_EXT: "-Xms128m -Xmx128m -Xmn48m"
+    networks: [hmdp-net]
+
+  broker:
+    image: apache/rocketmq:4.9.6
+    depends_on: [namesrv]
+    command: sh mqbroker -n namesrv:9876 -c /home/rocketmq/dining-broker.conf
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m -Xmn96m"
+    volumes:
+      - ./scripts/dining-broker.conf:/home/rocketmq/dining-broker.conf:ro
+      - rocket-data:/home/rocketmq/store
+    healthcheck:
+      test: ["CMD-SHELL", "sh mqadmin clusterList -n namesrv:9876 | grep -q dining-broker"]
+      interval: 15s
+      timeout: 12s
+      retries: 12
+    networks: [hmdp-net]
+
+  qdrant:
+    image: qdrant/qdrant:v1.13.6
+    volumes:
+      - dining-vectors:/qdrant/storage
+    networks: [hmdp-net]
+
+volumes:
+  rocket-data:
+  dining-vectors:
+  mysql-data:
+  redis-data:
+
+networks:
+  hmdp-net:
+    driver: bridge

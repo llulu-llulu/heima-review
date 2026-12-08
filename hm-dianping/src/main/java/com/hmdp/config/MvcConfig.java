@@ -7,34 +7,34 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-import org.springframework.web.servlet.handler.HandlerInterceptorAdapter;
-
-import javax.annotation.Resource;
-
 @Configuration
 public class MvcConfig implements WebMvcConfigurer {
 
-    @Resource
     private final StringRedisTemplate stringRedisTemplate;
+
     public MvcConfig(StringRedisTemplate stringRedisTemplate) {
         this.stringRedisTemplate = stringRedisTemplate;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        //登录拦截器
+        // 刷新 token 拦截器（先执行，负责从 Redis 读取用户信息到 ThreadLocal）
+        registry.addInterceptor(new RefreshTokenIntercepter(stringRedisTemplate))
+                .addPathPatterns("/**")
+                .order(0);
+        // 登录拦截器（后执行，检查 ThreadLocal 中是否有用户信息）
         registry.addInterceptor(new loginIntercepter())
                 .addPathPatterns("/**")
                 .excludePathPatterns(
                         "/user/login",
                         "/user/code",
+                        "/user/logout",
                         "/blog/hot",
                         "/upload/**",
                         "/shop-type/**",
                         "/voucher/**",
-                        "/shop/**"
+                        "/shop/**",
+                        "/ai/**"
                 ).order(1);
-        //刷新token拦截器
-        registry.addInterceptor(new RefreshTokenIntercepter(stringRedisTemplate)).addPathPatterns("/**").order(0);
     }
 }

@@ -12,6 +12,9 @@ import com.hmdp.utils.UserHolder;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
+
 import javax.annotation.Resource;
 import java.util.Collections;
 import java.util.List;
@@ -20,6 +23,7 @@ import java.util.stream.Collectors;
 
 import static com.hmdp.utils.RedisConstants.FOLLOW_KEY;
 
+@Slf4j
 @Service
 public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> implements IFollowService {
 
@@ -37,23 +41,29 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
 
         String key = FOLLOW_KEY + userId;
         if (Boolean.TRUE.equals(isFollow)) {
-            // 数据库保存真实关注关系；Redis Set 保存关注用户 id，便于共同关注取交集。
+            // 先写 Redis Set（快速失败），再写 DB。DB 唯一索引兜底防重复。
+            stringRedisTemplate.opsForSet().add(key, followUserId.toString());
             int count = query().eq("user_id", userId).eq("follow_user_id", followUserId).count();
             if (count == 0) {
-                Follow follow = new Follow();
-                follow.setUserId(userId);
-                follow.setFollowUserId(followUserId);
-                boolean success = save(follow);
-                if (!success) {
-                    return Result.fail("关注失败");
+                try {
+                    Follow follow = new Follow();
+                    follow.setUserId(userId);
+                    follow.setFollowUserId(followUserId);
+                    save(follow);
+                } catch (DuplicateKeyException e) {
+                    // 并发请求命中唯一索引，忽略即可
+                    log.debug("重复关注已忽略: userId={}, followUserId={}", userId, followUserId);
                 }
             }
-            stringRedisTemplate.opsForSet().add(key, followUserId.toString());
             return Result.ok();
         }
 
-        // 取关时同时删除数据库关系和 Redis Set 中的缓存，避免共同关注结果出现脏数据。
-        remove(query().eq("user_id", userId).eq("follow_user_id", followUserId));
+        // 取关：先删 DB 再删 Redis，保证一致性
+        getBaseMapper().delete(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Follow>()
+                        .eq(Follow::getUserId, userId)
+                        .eq(Follow::getFollowUserId, followUserId)
+        );
         stringRedisTemplate.opsForSet().remove(key, followUserId.toString());
         return Result.ok();
     }

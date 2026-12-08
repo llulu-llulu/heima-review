@@ -1,0 +1,101 @@
+package com.hmdp.dining.support;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.hmdp.dining.DiningCatalog;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.*;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+@Slf4j
+public class DiningKnowledge {
+    private final DiningCatalog catalog;
+    private final JdbcTemplate db;
+    private final BailianGateway model;
+    private final RestTemplate qdrant;
+    private final String collection;
+    private final boolean indexEnabled;
+
+    public DiningKnowledge(DiningCatalog catalog,JdbcTemplate db,BailianGateway model,RestTemplateBuilder builder,
+            @Value("${dining.qdrant:http://localhost:6333}") String url,@Value("${dining.index-enabled:false}") boolean indexEnabled) {
+        this.catalog=catalog;
+        this.db=db;
+        this.model=model;
+        this.indexEnabled=indexEnabled;
+        this.collection=url+"/collections/dining_knowledge_v1";
+        this.qdrant=builder.setConnectTimeout(Duration.ofSeconds(3)).setReadTimeout(Duration.ofSeconds(8)).build();
+    }
+
+    Map<String,String> corpus(long shop) {
+        Map<String,String> docs=new LinkedHashMap<>();
+        for(Map<String,Object> sku:catalog.menu(shop))
+            add(docs,shop,"sku-"+sku.get("id"),sku.get("name")+"："+sku.get("description")+" 售价（分）"+sku.get("price_cents"));
+        for(Map<String,Object> row:db.queryForList("SELECT id,kind,body FROM dining_knowledge WHERE shop_id=? ORDER BY id",shop))
+            add(docs,shop,row.get("kind")+"-"+row.get("id"),row.get("body").toString());
+        return docs;
+    }
+
+    private void add(Map<String,String> docs,long shop,String source,String text) {
+        // Content-addressed points let reads exclude deleted or superseded policies immediately.
+        String id=UUID.nameUUIDFromBytes((shop+"/"+source+"/"+text).getBytes(StandardCharsets.UTF_8)).toString();
+        docs.put(id,text);
+    }
+
+    @Scheduled(initialDelay=10000,fixedDelayString="${dining.index-interval-ms:600000}")
+    public void index() {
+        if (!indexEnabled || !model.enabled()) return;
+        try {
+            qdrant.getForObject(collection,JsonNode.class);
+        } catch (HttpClientErrorException.NotFound e) {
+            qdrant.put(collection,Map.of("vectors",Map.of("size",1024,"distance","Cosine")));
+        }
+        for(Long shop:db.queryForList("SELECT shop_id FROM dining_sku UNION SELECT shop_id FROM dining_knowledge",Long.class)) {
+            Map<String,String> docs=corpus(shop);
+            if(docs.isEmpty()) continue;
+            JsonNode existing=qdrant.postForObject(collection+"/points",Map.of("ids",docs.keySet(),"with_vector",false,"with_payload",false),JsonNode.class);
+            for(JsonNode point:existing.path("result")) docs.remove(point.path("id").asText());
+            for(Map.Entry<String,String> doc:docs.entrySet()) {
+                Map<String,Object> point=Map.of("id",doc.getKey(),"vector",model.embed(doc.getValue()),"payload",Map.of("shopId",shop));
+                qdrant.put(collection+"/points?wait=true",Map.of("points",List.of(point)));
+            }
+        }
+    }
+
+    public Map<String,Object> search(long shop,String query) {
+        if(query==null || query.isBlank() || query.length()>1000) throw new IllegalArgumentException("查询内容无效");
+        Map<String,String> docs=corpus(shop);
+        List<String> lexical=HybridRanking.bm25(query,docs);
+        List<String> ranked=lexical;
+        String method="bm25";
+        if(model.enabled() && !docs.isEmpty()) {
+            try {
+                Map<String,Object> filter=Map.of("must",List.of(Map.of("has_id",docs.keySet())));
+                JsonNode points=qdrant.postForObject(collection+"/points/search",
+                        Map.of("vector",model.embed(query),"limit",20,"filter",filter),JsonNode.class);
+                List<String> dense=new ArrayList<>();
+                for(JsonNode point:points.path("result")) dense.add(point.get("id").asText());
+                if(!dense.isEmpty()) {
+                    ranked=HybridRanking.fuse(lexical,dense);
+                    method="bm25+dense+rrf";
+                    List<String> candidates=ranked.stream().map(docs::get).collect(Collectors.toList());
+                    List<String> reranked=new ArrayList<>();
+                    for(JsonNode item:model.rerank(query,candidates))
+                        reranked.add(ranked.get(item.get("index").asInt()));
+                    if(!reranked.isEmpty()) { ranked=reranked; method+="+rerank"; }
+                }
+            } catch (RestClientException | IllegalStateException e) {
+                log.warn("Dining retrieval fallback: {}",e.getClass().getSimpleName());
+            }
+        }
+        List<Map<String,String>> hits=ranked.stream().limit(5).map(id->Map.of("documentId",id,"text",docs.get(id))).collect(Collectors.toList());
+        return Map.of("strategy",method,"references",hits);
+    }
+}
