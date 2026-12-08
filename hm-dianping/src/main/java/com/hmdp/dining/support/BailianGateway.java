@@ -12,6 +12,7 @@ import java.util.*;
 @Component
 public class BailianGateway {
     private final RestTemplate http;
+    private final RestTemplate boundedEmbedding;
     private final RestTemplateBuilder requests;
     private final String host, key, model;
 
@@ -19,6 +20,7 @@ public class BailianGateway {
             @Value("${dining.ai.key:}") String key,@Value("${dining.ai.model:qwen-plus}") String model) {
         requests=builder;
         http=builder.setConnectTimeout(Duration.ofSeconds(4)).setReadTimeout(Duration.ofSeconds(30)).build();
+        boundedEmbedding=boundedClient(520);
         this.host=host;
         this.key=key;
         this.model=model;
@@ -50,7 +52,15 @@ public class BailianGateway {
     }
 
     public JsonNode embed(String text) {
-        JsonNode vector=call("/compatible-mode/v1/embeddings",Map.of("model","text-embedding-v3","input",text,"dimensions",1024))
+        return embed(http, text);
+    }
+
+    public JsonNode embedBounded(String text) {
+        return embed(boundedEmbedding, text);
+    }
+
+    private JsonNode embed(RestTemplate client, String text) {
+        JsonNode vector=call(client,"/compatible-mode/v1/embeddings",Map.of("model","text-embedding-v3","input",text,"dimensions",1024))
                 .at("/data/0/embedding");
         if (!vector.isArray() || vector.size()!=1024) throw new IllegalStateException("向量维数不匹配");
         return vector;
@@ -61,10 +71,13 @@ public class BailianGateway {
     }
 
     public JsonNode rerankBounded(String query, List<String> candidates, int limit, long allowedMs) {
+        return rerank(boundedClient(allowedMs), query, candidates, limit);
+    }
+
+    private RestTemplate boundedClient(long allowedMs) {
         long connectMs = Math.min(100, allowedMs / 3);
-        RestTemplate client = requests.setConnectTimeout(Duration.ofMillis(connectMs))
+        return requests.setConnectTimeout(Duration.ofMillis(connectMs))
                 .setReadTimeout(Duration.ofMillis(allowedMs - connectMs)).build();
-        return rerank(client, query, candidates, limit);
     }
 
     private JsonNode rerank(RestTemplate client, String query, List<String> candidates, int limit) {
