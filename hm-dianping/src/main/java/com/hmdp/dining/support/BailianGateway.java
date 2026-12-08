@@ -12,10 +12,12 @@ import java.util.*;
 @Component
 public class BailianGateway {
     private final RestTemplate http;
+    private final RestTemplateBuilder requests;
     private final String host, key, model;
 
     public BailianGateway(RestTemplateBuilder builder,@Value("${dining.ai.host:https://dashscope.aliyuncs.com}") String host,
             @Value("${dining.ai.key:}") String key,@Value("${dining.ai.model:qwen-plus}") String model) {
+        requests=builder;
         http=builder.setConnectTimeout(Duration.ofSeconds(4)).setReadTimeout(Duration.ofSeconds(30)).build();
         this.host=host;
         this.key=key;
@@ -25,11 +27,15 @@ public class BailianGateway {
     public boolean enabled() { return !key.isBlank(); }
 
     private JsonNode call(String path,Map<String,Object> payload) {
+        return call(http, path, payload);
+    }
+
+    private JsonNode call(RestTemplate client, String path, Map<String,Object> payload) {
         if (!enabled()) throw new IllegalArgumentException("客服模型尚未配置");
         HttpHeaders headers=new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(key);
-        return http.postForObject(host+path,new HttpEntity<>(payload,headers),JsonNode.class);
+        return client.postForObject(host+path,new HttpEntity<>(payload,headers),JsonNode.class);
     }
 
     public JsonNode chat(List<?> messages,List<?> tools) {
@@ -51,7 +57,18 @@ public class BailianGateway {
     }
 
     public JsonNode rerank(String query,List<String> candidates,int limit) {
-        JsonNode result=call("/compatible-api/v1/reranks",Map.of("model","qwen3-rerank","query",query,"documents",candidates,
+        return rerank(http, query, candidates, limit);
+    }
+
+    public JsonNode rerankBounded(String query, List<String> candidates, int limit, long allowedMs) {
+        long connectMs = Math.min(100, allowedMs / 3);
+        RestTemplate client = requests.setConnectTimeout(Duration.ofMillis(connectMs))
+                .setReadTimeout(Duration.ofMillis(allowedMs - connectMs)).build();
+        return rerank(client, query, candidates, limit);
+    }
+
+    private JsonNode rerank(RestTemplate client, String query, List<String> candidates, int limit) {
+        JsonNode result=call(client,"/compatible-api/v1/reranks",Map.of("model","qwen3-rerank","query",query,"documents",candidates,
                 "top_n",Math.min(limit,candidates.size()))).path("results");
         if (!result.isArray()) throw new IllegalStateException("百炼没有返回排序结果");
         return result;
