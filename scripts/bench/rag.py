@@ -141,6 +141,7 @@ async def main():
                 save("rag-concurrency-"+label+"-per-query",rows)
                 emit("rag-concurrency-"+label,{**data,"concurrency":level,"duration_s":round(elapsed,3),
                      "requests_per_s":round(len(rows)/elapsed,2),
+                     "dense_requests_per_s":round(data["dense_completed"]/elapsed,2),
                      "p95_all_ms":p95([r["ms"] for r in rows])})
                 # Give upstream calls abandoned by timed-out clients a chance to drain.
                 await asyncio.sleep(3)

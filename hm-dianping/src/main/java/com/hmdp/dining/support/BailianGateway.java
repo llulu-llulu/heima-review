@@ -31,7 +31,7 @@ public class BailianGateway {
     public BailianGateway(RestTemplateBuilder builder,@Value("${dining.ai.host:https://dashscope.aliyuncs.com}") String host,
             @Value("${dining.ai.key:}") String key,@Value("${dining.ai.model:qwen-plus}") String model) {
         http=builder.setConnectTimeout(Duration.ofSeconds(4)).setReadTimeout(Duration.ofSeconds(30)).build();
-        boundedHttp=builder.setConnectTimeout(Duration.ofMillis(250)).setReadTimeout(Duration.ofSeconds(1)).build();
+        boundedHttp=builder.setConnectTimeout(Duration.ofMillis(550)).setReadTimeout(Duration.ofSeconds(1)).build();
         this.host=host;
         this.key=key;
         this.model=model;
