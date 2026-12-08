@@ -12,7 +12,7 @@
 | `DASHSCOPE_API_KEY` | Docker Compose 将环境中的百炼密钥传入应用。 |
 | `DASHSCOPE_HOST` | 可按百炼地域或工作空间设置服务地址。 |
 | `DINING_AI_MODEL` | 支持工具调用的聊天模型，默认为 qwen-plus。 |
-| `DINING_RETRIEVAL_MODE` | `auto` 默认全量重排，`adaptive` 根据两路首选是否一致跳过重排，`budgeted` 为向量化和重排设置 I/O 超时，缩小重排候选范围，超时时返回已有检索结果。 |
+| `DINING_RETRIEVAL_MODE` | `auto` 默认全量重排，`adaptive` 根据两路首选是否一致跳过重排，`budgeted` 按剩余时间尝试重排，`hybrid-budgeted` 直接返回 RRF 排序。两种限时策略最多等待向量服务响应 620 ms，向量链路 I/O 失败时回退到 BM25。 |
 | `DINING_INDEX_ENABLED=true` | 启动后台文档向量化，调用百炼会产生模型用量。 |
 | `DINING_TRANSPORT` | Compose 配置为 rocketmq。直接运行 Java 时默认 local，通过同一个事件表执行履约。设置 sync 可在请求内完成建单。 |
 
