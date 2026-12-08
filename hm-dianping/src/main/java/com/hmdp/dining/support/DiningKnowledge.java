@@ -114,11 +114,13 @@ public class DiningKnowledge {
     }
 
     public Map<String,Object> search(long shop,String query,String mode,int limit) {
-        if (!List.of("auto","bm25","dense","hybrid","rerank","adaptive","budgeted").contains(mode) || limit<1 || limit>20)
+        if (!List.of("auto","bm25","dense","hybrid","rerank","adaptive","budgeted","hybrid-budgeted").contains(mode) || limit<1 || limit>20)
             throw new IllegalArgumentException("无效的检索策略或条数");
         if(query==null || query.isBlank() || query.length()>1000) throw new IllegalArgumentException("查询内容无效");
         long started = System.nanoTime();
         boolean budgeted = "budgeted".equals(mode);
+        boolean budgetedHybrid = "hybrid-budgeted".equals(mode);
+        boolean boundedEmbedding = budgeted || budgetedHybrid;
         Map<String,Long> timing = new LinkedHashMap<>();
         Map<String,String> docs=corpus(shop);
         List<String> lexical=HybridRanking.bm25(query,docs);
@@ -131,7 +133,7 @@ public class DiningKnowledge {
                 long stage = System.nanoTime();
                 JsonNode vector;
                 try {
-                    vector = budgeted ? model.embedBounded(query) : model.embed(query);
+                    vector = boundedEmbedding ? model.embedBounded(query) : model.embed(query);
                 } finally {
                     timing.put("embedding", elapsedMs(stage));
                 }
@@ -150,7 +152,7 @@ public class DiningKnowledge {
                         method="bm25+dense+rrf";
                         if ((budgeted || "adaptive".equals(mode)) && !lexical.isEmpty() && lexical.get(0).equals(dense.get(0))) {
                             method += "+agreement";
-                        } else if (!"hybrid".equals(mode)) {
+                        } else if (!budgetedHybrid && !"hybrid".equals(mode)) {
                             long remainingMs = RERANK_WINDOW_MS - elapsedMs(started);
                             if (budgeted && remainingMs < 50) {
                                 method += "+budget";
@@ -180,7 +182,7 @@ public class DiningKnowledge {
                     }
                 }
             } catch (RestClientException | IllegalStateException e) {
-                if (budgeted && "bm25".equals(method) && e instanceof ResourceAccessException) method += "+budget";
+                if (boundedEmbedding && "bm25".equals(method) && e instanceof ResourceAccessException) method += "+budget";
                 log.warn("Dining retrieval fallback: {}",e.getClass().getSimpleName());
             }
         }
