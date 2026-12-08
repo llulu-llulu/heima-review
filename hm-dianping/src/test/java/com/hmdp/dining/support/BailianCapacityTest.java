@@ -53,12 +53,26 @@ public class BailianCapacityTest {
 
             recovered.countDown();
             for (Future<JsonNode> request : inFlight) assertEquals(1, request.get(3, TimeUnit.SECONDS).size());
-            assertEquals(1, gateway.rerankBounded("after recovery", List.of("policy"), 1, 5000).size());
+            assertEquals(1, afterHandoff(gateway).size());
             assertEquals(capacity + 1, providerCalls.get());
         } finally {
             recovered.countDown();
             callers.shutdownNow();
             gateway.closeBoundedRequests();
+        }
+    }
+
+    private JsonNode afterHandoff(BailianGateway gateway) throws InterruptedException {
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
+        while (true) {
+            try {
+                return gateway.rerankBounded("after recovery", List.of("policy"), 1, 5000);
+            } catch (ResourceAccessException e) {
+                if (!(NestedExceptionUtils.getMostSpecificCause(e) instanceof RejectedExecutionException)
+                        || System.nanoTime() >= until) throw e;
+                // Completion is visible to the caller before the worker re-enters the handoff queue.
+                Thread.sleep(5);
+            }
         }
     }
 }

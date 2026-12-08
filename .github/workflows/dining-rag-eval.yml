@@ -6,6 +6,9 @@ on:
     paths: ['scripts/bench/dining-gold.tsv','scripts/bench/rag.py','.github/workflows/dining-rag-eval.yml']
 permissions:
   contents: read
+concurrency:
+  group: dining-rag-evaluation-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   evaluation:
     runs-on: ubuntu-latest
