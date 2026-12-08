@@ -102,7 +102,8 @@ public class AdaptiveRetrievalTest {
 
     @Test public void budgetedHybridUsesBoundedEmbeddingAndNeverReranksDisagreement() {
         denseRanks("b", "a");
-        Map<String,Object> result = knowledge.search(7, "refund", "hybrid-budgeted", 5);
+        ReflectionTestUtils.setField(knowledge, "retrievalMode", "hybrid-budgeted");
+        Map<String,Object> result = knowledge.search(7, "refund");
         assertEquals("bm25+dense+rrf", result.get("strategy"));
         assertEquals(false, result.get("rerankAttempted"));
         verify(model).embedBounded("refund");
