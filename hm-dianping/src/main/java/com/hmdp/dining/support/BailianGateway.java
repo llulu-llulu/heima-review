@@ -20,7 +20,8 @@ public class BailianGateway {
             @Value("${dining.ai.key:}") String key,@Value("${dining.ai.model:qwen-plus}") String model) {
         requests=builder;
         http=builder.setConnectTimeout(Duration.ofSeconds(4)).setReadTimeout(Duration.ofSeconds(30)).build();
-        boundedEmbedding=boundedClient(520);
+        boundedEmbedding=builder.setConnectTimeout(Duration.ofMillis(250))
+                .setReadTimeout(Duration.ofMillis(440)).build();
         this.host=host;
         this.key=key;
         this.model=model;
