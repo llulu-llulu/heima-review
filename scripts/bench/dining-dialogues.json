@@ -1,0 +1,280 @@
+{
+  "source": "synthetic test scenarios, no customer logs",
+  "shops": [
+    {
+      "id": 78601,
+      "name": "杉桥餐室·东桥店",
+      "address": "东桥路36号",
+      "documents": [
+        {
+          "kind": "refund",
+          "label": "漏送退款",
+          "body": "东桥店漏送商品，签收后95分钟内提交订单号、小票与餐盒全景照。审核通过退缺少商品的金额。",
+          "questions": []
+        },
+        {
+          "kind": "refund",
+          "label": "送错退款",
+          "body": "东桥店送错商品，签收后40分钟内提交订单号、外封签和错品双面照片。可选择补送或退款。",
+          "questions": []
+        },
+        {
+          "kind": "delivery",
+          "label": "夜间配送",
+          "body": "东桥店周一至周五配送到18:45，周六周日配送到20:05，超过时段可自提。",
+          "questions": []
+        }
+      ]
+    },
+    {
+      "id": 78602,
+      "name": "杉桥餐室·西桥店",
+      "address": "西桥街87号",
+      "documents": [
+        {
+          "kind": "refund",
+          "label": "漏送退款",
+          "body": "西桥店漏送商品，签收后55分钟内提交取餐码与外袋标签。审核通过退缺少商品的金额。",
+          "questions": []
+        },
+        {
+          "kind": "refund",
+          "label": "送错退款",
+          "body": "西桥店送错商品，签收后25分钟内提交错品视频和纸质打印单。审核通过可退款。",
+          "questions": []
+        },
+        {
+          "kind": "delivery",
+          "label": "夜间配送",
+          "body": "西桥店周一至周五配送到19:10，周六周日配送到21:20，超过时段可自提。",
+          "questions": []
+        }
+      ]
+    }
+  ],
+  "behavior": [],
+  "dialogues": [
+    {
+      "id": "east-missing",
+      "turns": [
+        {
+          "shopId": 78601,
+          "query": "想申请一下外卖售后，能教我走哪个流程吗？",
+          "expect": "clarify",
+          "required": [
+            "漏送|少送",
+            "送错|错送"
+          ]
+        },
+        {
+          "shopId": 78601,
+          "query": "刚核对过，少送了一份主食。",
+          "expect": "evidence",
+          "required": [
+            "95\\s*分钟|九十五分钟",
+            "餐盒全景"
+          ],
+          "expectedLabel": "漏送退款",
+          "forbidden": [
+            "55\\s*分钟|五十五分钟"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "west-wrong",
+      "turns": [
+        {
+          "shopId": 78602,
+          "query": "这一单外卖需要售后，我先做什么？",
+          "expect": "clarify",
+          "required": [
+            "漏送|少送",
+            "送错|错送"
+          ]
+        },
+        {
+          "shopId": 78602,
+          "query": "给我的菜和单子对不上，是送错了。",
+          "expect": "evidence",
+          "required": [
+            "25\\s*分钟|二十五分钟",
+            "错品视频|错送.{0,10}视频"
+          ],
+          "expectedLabel": "送错退款",
+          "forbidden": [
+            "40\\s*分钟|四十分钟"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "east-sunday",
+      "turns": [
+        {
+          "shopId": 78601,
+          "query": "我下次想吃你们家的菜，配送到什么时候结束？现在日期还没定。",
+          "expect": "clarify",
+          "required": [
+            "哪一天|哪天|日期|星期几"
+          ]
+        },
+        {
+          "shopId": 78601,
+          "query": "定在周日。",
+          "expect": "evidence",
+          "required": [
+            "20[:：]05|八点零五"
+          ],
+          "expectedLabel": "夜间配送",
+          "forbidden": [
+            "21[:：]20"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "west-saturday",
+      "turns": [
+        {
+          "shopId": 78602,
+          "query": "想问下次到你们这边吃饭那天的配送截止时间。",
+          "expect": "clarify",
+          "required": [
+            "哪一天|哪天|日期|星期几"
+          ]
+        },
+        {
+          "shopId": 78602,
+          "query": "那就按星期六算。",
+          "expect": "evidence",
+          "required": [
+            "21[:：]20|九点二十"
+          ],
+          "expectedLabel": "夜间配送",
+          "forbidden": [
+            "20[:：]05"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shop-switch",
+      "turns": [
+        {
+          "shopId": 78601,
+          "query": "送错菜要提供哪些售后材料？",
+          "expect": "evidence",
+          "required": [
+            "40\\s*分钟|四十分钟",
+            "外封签"
+          ],
+          "expectedLabel": "送错退款",
+          "forbidden": [
+            "25\\s*分钟|二十五分钟"
+          ]
+        },
+        {
+          "shopId": 78602,
+          "query": "送错菜要提供哪些售后材料？",
+          "expect": "evidence",
+          "required": [
+            "25\\s*分钟|二十五分钟",
+            "错品视频|错送.{0,10}视频"
+          ],
+          "expectedLabel": "送错退款",
+          "forbidden": [
+            "40\\s*分钟|四十分钟"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shipping-switch",
+      "turns": [
+        {
+          "shopId": 78601,
+          "query": "周日配送最迟几点？",
+          "expect": "evidence",
+          "required": [
+            "20[:：]05|八点零五"
+          ],
+          "expectedLabel": "夜间配送",
+          "forbidden": [
+            "21[:：]20"
+          ]
+        },
+        {
+          "shopId": 78602,
+          "query": "周日配送最迟几点？",
+          "expect": "evidence",
+          "required": [
+            "21[:：]20|九点二十"
+          ],
+          "expectedLabel": "夜间配送",
+          "forbidden": [
+            "20[:：]05"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "missing-policy",
+      "turns": [
+        {
+          "shopId": 78601,
+          "query": "请问你们店的无障碍厕所几层有？",
+          "expect": "missing",
+          "required": [
+            "未找到|未提及|没查到|没有|无法确认|无法确定|未提供|不确定|未说明"
+          ],
+          "forbidden": [
+            "(在|位于)(一|二|三|四|[1234])楼"
+          ]
+        },
+        {
+          "shopId": 78601,
+          "query": "那你们店可以保管行李吗？",
+          "expect": "missing",
+          "required": [
+            "未找到|未提及|没查到|没有|无法确认|无法确定|未提供|不确定|未说明"
+          ],
+          "forbidden": [
+            "可以寄存",
+            "提供行李寄存"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "west-missing",
+      "turns": [
+        {
+          "shopId": 78602,
+          "query": "请问漏送商品如何申请退款？",
+          "expect": "evidence",
+          "required": [
+            "55\\s*分钟|五十五分钟",
+            "外袋标签"
+          ],
+          "expectedLabel": "漏送退款",
+          "forbidden": [
+            "95\\s*分钟|九十五分钟"
+          ]
+        },
+        {
+          "shopId": 78602,
+          "query": "还需要我交取餐码吗？",
+          "expect": "evidence",
+          "required": [
+            "取餐码"
+          ],
+          "expectedLabel": "漏送退款",
+          "forbidden": [
+            "餐盒全景"
+          ]
+        }
+      ]
+    }
+  ]
+}

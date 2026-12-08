@@ -7,6 +7,8 @@ on:
       - 'scripts/bench/dining-holdout.json'
       - 'scripts/bench/dining-policy-validation.json'
       - 'scripts/bench/dining_holdout.py'
+      - 'scripts/bench/dining_dialogues.py'
+      - 'scripts/bench/dining-dialogues.json'
       - 'hm-dianping/src/main/java/com/hmdp/dining/support/**'
       - '.github/workflows/dining-holdout.yml'
 permissions:
@@ -38,6 +40,7 @@ jobs:
           docker compose -f docker-compose.yml -f scripts/bench/compose.yml up -d --build --wait --wait-timeout 240
       - run: python3 scripts/bench/dining_holdout.py
       - run: python3 scripts/bench/dining_holdout.py --fixture scripts/bench/dining-policy-validation.json --policy-only
+      - run: python3 scripts/bench/dining_dialogues.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
