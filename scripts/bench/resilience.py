@@ -1,5 +1,6 @@
 """Exercise order recovery and cache invalidation against the disposable Compose stack."""
 import asyncio
+from contextlib import asynccontextmanager
 import os
 import subprocess
 import time
@@ -53,6 +54,29 @@ def balance(order_id):
 
 def log_count(text):
     return compose("logs", "--no-color", "app").stdout.count(text)
+
+
+@asynccontextmanager
+async def hold_order_lock(order_id, seconds_until_expiry):
+    """Take the InnoDB row lock in a separate fixture session until both app calls queue."""
+    mysql = await asyncio.create_subprocess_exec(
+        *COMPOSE, "exec", "-T", "mysql", "sh", "-c",
+        'exec mysql --unbuffered -uroot -p"$MYSQL_ROOT_PASSWORD" --batch --skip-column-names "$MYSQL_DATABASE"',
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    try:
+        stmt = ("START TRANSACTION; "
+                f"UPDATE dining_order SET expires_at=TIMESTAMPADD(SECOND,{seconds_until_expiry},NOW()) "
+                f"WHERE id='{order_id}'; SELECT CONNECTION_ID();\n")
+        mysql.stdin.write(stmt.encode())
+        await mysql.stdin.drain()
+        connection = int(await asyncio.wait_for(mysql.stdout.readline(), timeout=12))
+        yield connection
+        mysql.stdin.write(b"COMMIT; SELECT 'committed';\n")
+        await mysql.stdin.drain()
+        assert (await asyncio.wait_for(mysql.stdout.readline(), timeout=12)).strip() == b"committed"
+    finally:
+        mysql.stdin.close()
+        await asyncio.wait_for(mysql.wait(), timeout=12)
 
 
 async def flow(session, token):
@@ -130,6 +154,64 @@ async def flow(session, token):
     expired = await drained(expired_order, "CANCELLED", INITIAL - 1)
     emit("order-dlq-replay", {"dead_letter":dead, "replayed":replayed, "paid_under_late_expire":paid,
                               "late_payment":expired})
+
+    async def pay(order_id):
+        try:
+            await api(session, f"dining/orders/{order_id}/pay", token, method="POST")
+            return True
+        except ValueError:
+            return False
+
+    outcomes = []
+    stock = INITIAL - 1
+    for payment_first in (True, False):
+        order_id = await submit()
+        await drained(order_id, "PENDING_PAYMENT", stock - 1)
+        task = None
+        started = time.monotonic()
+        try:
+            async with hold_order_lock(order_id, 90 if payment_first else -1) as connection:
+                async def waiters():
+                    return int(sql(
+                        "SELECT COUNT(DISTINCT w.requesting_trx_id) FROM information_schema.INNODB_LOCK_WAITS w "
+                        "JOIN information_schema.INNODB_TRX holder ON holder.trx_id=w.blocking_trx_id "
+                        f"WHERE holder.trx_mysql_thread_id={connection}")[0][0])
+
+                if payment_first:
+                    task = asyncio.create_task(pay(order_id))
+
+                async def has_first():
+                    return await waiters() == 1
+
+                # The delayed RocketMQ EXPIRE is already scheduled by order creation.
+                await wait_for(has_first, "first contender did not wait on the same order row", timeout=26)
+                if not payment_first:
+                    task = asyncio.create_task(pay(order_id))
+
+                async def has_both():
+                    count = await waiters()
+                    return count if count >= 2 else None
+
+                blocked = await wait_for(has_both, "payment and expiration never overlapped on the order lock", timeout=26)
+                elapsed_ms = round((time.monotonic() - started) * 1000, 2)
+            accepted = await task
+        finally:
+            if task is not None and not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+
+        async def expiry_consumed():
+            return log_count(f"Handled dining event EXPIRE for {order_id}") >= 1
+
+        await wait_for(expiry_consumed, "expiration contender did not finish through RocketMQ")
+        assert accepted == payment_first, "payment response disagrees with the expiry boundary"
+        status = "PAID" if payment_first else "CANCELLED"
+        stock -= int(payment_first)
+        settled = await drained(order_id, status, stock)
+        outcomes.append({"first_waiter":"payment" if payment_first else "expiration",
+                         "observed_waiters":blocked, "overlap_observed_after_ms":elapsed_ms,
+                         "payment_accepted":accepted, "settled":settled})
+    emit("order-pay-expiry-lock-race", {"cases":outcomes})
 
 
 def menu(port, token):
