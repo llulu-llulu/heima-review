@@ -1,5 +1,6 @@
 package com.hmdp.dining.support;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -14,6 +15,7 @@ final class DiningPolicyAnswer {
     private static final Pattern PRIVATE_ROOM = Pattern.compile("包间|包厢|包房|独立.{0,4}房间");
     private static final Pattern FUTURE_DAY = Pattern.compile("下次|那天|当天");
     private static final Pattern DAY = Pattern.compile("周[一二三四五六日末]|星期[一二三四五六日天]|礼拜[一二三四五六日天]|工作日|[0-9]{1,2}月[0-9]{1,2}[日号]");
+    private static final Pattern PRICE = Pattern.compile("多少钱|多少元|售价|单价|价格|怎么收费");
 
     private DiningPolicyAnswer() {}
 
@@ -43,6 +45,16 @@ final class DiningPolicyAnswer {
         Map<String,String> source = evidence.get(label);
         if (source == null) return Optional.empty();
         return Optional.of(new Reply(source.get("text"), List.of(source)));
+    }
+
+    static boolean asksMenuPrice(String question) {
+        return PRICE.matcher(question).find() && !REFUND.matcher(question).find()
+                && !DELIVERY.matcher(question).find() && !PRIVATE_ROOM.matcher(question).find();
+    }
+
+    static Reply menuPrice(String name, long cents, Map<String,String> evidence) {
+        String yuan = BigDecimal.valueOf(cents, 2).stripTrailingZeros().toPlainString();
+        return new Reply(name + "售价 " + yuan + " 元。", List.of(evidence));
     }
 
     static final class Reply {
