@@ -83,6 +83,11 @@ public class DiningAssistant {
         if(history!=null) history.forEach(m->messages.add(parse(m)));
         Map<String,String> input=Map.of("role","user","content",question);
         messages.add(input);
+        Optional<DiningPolicyAnswer.Reply> policy = knowledge.policyAnswer(shop, question);
+        if (policy.isPresent()) {
+            DiningPolicyAnswer.Reply reply = policy.get();
+            return remember(key, input, reply.answer, reply.references, List.of());
+        }
         List<Object> references=new ArrayList<>();
         List<Object> pending=new ArrayList<>();
         for(int round=0;round<4;round++) {
@@ -91,10 +96,7 @@ public class DiningAssistant {
             if(!calls.isArray() || calls.size()==0) {
                 String answer=message.path("content").asText("");
                 if(answer.isBlank()) throw new IllegalStateException("客服没有生成答复");
-                redis.opsForList().rightPushAll(key,encode(input),encode(Map.of("role","assistant","content",answer)));
-                redis.opsForList().trim(key,-12,-1);
-                redis.expire(key,Duration.ofMinutes(30));
-                return Map.of("answer",answer,"references",references,"pendingReservations",pending);
+                return remember(key, input, answer, references, pending);
             }
             if(calls.size()>6 || round==3) break;
             messages.add(message);
@@ -109,6 +111,13 @@ public class DiningAssistant {
             }
         }
         throw new IllegalArgumentException("此次请求超过工具调用上限，请缩小问题范围");
+    }
+
+    private Map<String,Object> remember(String key, Map<String,String> input, String answer, List<?> references, List<?> pending) {
+        redis.opsForList().rightPushAll(key, encode(input), encode(Map.of("role","assistant","content",answer)));
+        redis.opsForList().trim(key, -12, -1);
+        redis.expire(key, Duration.ofMinutes(30));
+        return Map.of("answer",answer,"references",references,"pendingReservations",pending);
     }
 
     private Object execute(long user,long shop,String name,JsonNode args,List<Object> refs,List<Object> pending) {
