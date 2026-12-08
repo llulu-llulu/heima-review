@@ -47,6 +47,17 @@ GitHub Actions 的 4 vCPU Linux runner 同时承载压测客户端与 Docker 服
 
 另测两个客服请求。重复扣款问题返回了两个支付流水号、同一订单编号等所需材料，并附上文档引用。实时门店查询返回了该测试门店的地址。原始逐题排名、候选文档和耗时见 [GitHub Actions 第 2 次运行](https://github.com/llulu-llulu/heima-review/actions/runs/47981534283/attempts/2)及其 [dining-retrieval-results 附件](https://github.com/llulu-llulu/heima-review/actions/runs/47981534283/artifacts/16132982989)。
 
+### 按需重排对照实验
+
+在上述 200 题和 40 篇文档上，BM25 与向量召回首位相同时，按需策略直接返回 RRF 排序。有一路无匹配或两路首位不同时，只要向量检索可用，就调用 qwen3-rerank。用一台 runner 交替提交每道题的两种策略，查询并发为 2。两组各 200 次均返回了预期策略。
+
+| 同轮策略 | 重排调用 | Recall@5 | Recall@10 | MRR@10 | 检索接口 P95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 全量重排 | 200 | 100% | 100% | 1.00000 | 853.78 ms |
+| 按需重排 | 23 | 99.5% | 100% | 0.99333 | 788.65 ms |
+
+按需策略减少 177 次重排调用（88.5%），P95 下降 65.13 ms。一道题的相关文档跌出前五，仍在前十。该次 P95 比 800 ms 目标低 11.35 ms，结论限于此合成语料和本轮负载。客服入口可通过 Compose 环境变量 `DINING_RETRIEVAL_MODE=adaptive` 启用，默认 `auto` 延续全量重排。[逐题结果与运行记录](https://github.com/llulu-llulu/heima-review/actions/runs/47984888223)
+
 ## 复现
 
 在 GitHub Actions 中重跑文中链接的工作流。交易任务的 `dining-transaction-results` 附件包含逐请求结果和 SKU 对账，检索任务的 `dining-retrieval-results` 附件包含逐题排名。两者使用临时数据库。百炼任务支持仓库 Secret `DASHSCOPE_API_KEY`，也支持仓库变量 `DINING_AI_ENVIRONMENT` 指定已有的 GitHub Environment。已登录 GitHub CLI、并设置本机 `DASHSCOPE_API_KEY` 的 Windows 环境可运行下方命令，一次完成 Secret 写入和检索复测。
