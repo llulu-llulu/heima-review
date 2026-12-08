@@ -72,6 +72,7 @@ async def main():
             rows=await asyncio.gather(*(rank(mode,q) for q in questions))
             save("rag-"+mode+"-per-query",rows)
             emit("rag-"+mode,summarize(rows))
+            return all(row["valid"] for row in rows)
         await evaluate("bm25")
         if not live:
             emit("bailian",{"status":"repository_secret_unavailable","cloud_requests":0})
@@ -82,13 +83,16 @@ async def main():
         count=indexed()
         if count!=40:
             emit("bailian",{"status":"index_incomplete","points":count})
-            return
+            raise RuntimeError("Live retrieval evaluation requires all 40 indexed passages")
+        complete = True
         for mode in ("dense","hybrid","rerank"):
             probe=await rank(mode,questions[0])
             if not probe["valid"]:
                 emit("rag-"+mode,{"status":"provider_or_index_unavailable","strategy_seen":probe["strategy"]})
+                complete = False
                 continue
-            await evaluate(mode)
+            if not await evaluate(mode):
+                complete = False
         # Small live chat check on policy grounding and a dynamic shop lookup.
         examples=[]
         for i,question in enumerate(["一张点餐单里重复扣款怎么处理，需要什么材料？","这家店的地址是什么？请用门店工具查一下。"]):
@@ -99,6 +103,8 @@ async def main():
             except Exception as exc:
                 examples.append({"question":question,"error":type(exc).__name__})
         emit("bailian",{"status":"called","indexed_points":count,"examples":examples})
+        if not complete or any("error" in example for example in examples):
+            raise RuntimeError("One or more live evaluation stages failed")
 
 if __name__=="__main__":
     asyncio.run(main())

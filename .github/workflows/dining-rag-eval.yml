@@ -21,7 +21,7 @@ jobs:
       - run: python3 -m pip install aiohttp==3.11.18
       - name: Start evaluation stack
         env:
-          DASHSCOPE_API_KEY: ${{ secrets.DASHSCOPE_API_KEY }}
+          DASHSCOPE_API_KEY: ${{ secrets.DASHSCOPE_API_KEY || secrets.DINING_AI_KEY || secrets.BAILIAN_API_KEY || secrets.ALIYUN_BAILIAN_API_KEY }}
         run: |
           if [ -n "$DASHSCOPE_API_KEY" ]; then export BENCH_INDEX=true; else export BENCH_INDEX=false; fi
           echo "BENCH_LIVE=$BENCH_INDEX" >> "$GITHUB_ENV"
