@@ -139,6 +139,13 @@ async def main():
             policy_rows = [row for (mode, _), row in zip(paired, rows) if mode == policy]
             if not report(policy, policy_rows):
                 complete = False
+        dense_pairs={}
+        for (mode,_),row in zip(paired,rows):
+            if row["valid"] and row["strategy"].startswith("bm25+dense"):
+                dense_pairs.setdefault(row["qid"], {})[mode]=row
+        comparable=[pair for pair in dense_pairs.values() if "budgeted" in pair and "hybrid-budgeted" in pair]
+        emit("rag-paired-dense", {"questions":len(comparable),
+             "identical_rankings":sum(p["budgeted"]["ids"]==p["hybrid-budgeted"]["ids"] for p in comparable)})
         # Small live chat check on policy grounding and a dynamic shop lookup.
         examples=[]
         for i,question in enumerate(["一张点餐单里重复扣款怎么处理，需要什么材料？","这家店的地址是什么？请用门店工具查一下。"]):

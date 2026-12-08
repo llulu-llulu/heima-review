@@ -1,25 +1,17 @@
 package com.hmdp.dining.support;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.http.*;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.client.ResourceAccessException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
+import java.io.IOException;
 import java.time.Duration;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import java.util.concurrent.*;
+import javax.annotation.PreDestroy;
 
 @Component
 public class BailianGateway {
@@ -27,14 +19,19 @@ public class BailianGateway {
     private static final String RERANK = "/compatible-api/v1/reranks";
     private static final long EMBEDDING_TIMEOUT_MS = 620;
     private final RestTemplate http;
-    private final ObjectMapper json;
-    private final HttpClient bounded = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
+    private final RestTemplate boundedHttp;
+    private final ExecutorService boundedRequests = new ThreadPoolExecutor(0, 16, 30, TimeUnit.SECONDS,
+            new SynchronousQueue<>(), runnable -> {
+                Thread thread = new Thread(runnable, "bailian-retrieval");
+                thread.setDaemon(true);
+                return thread;
+            });
     private final String host, key, model;
 
-    public BailianGateway(RestTemplateBuilder builder,ObjectMapper json,@Value("${dining.ai.host:https://dashscope.aliyuncs.com}") String host,
+    public BailianGateway(RestTemplateBuilder builder,@Value("${dining.ai.host:https://dashscope.aliyuncs.com}") String host,
             @Value("${dining.ai.key:}") String key,@Value("${dining.ai.model:qwen-plus}") String model) {
-        this.json=json;
         http=builder.setConnectTimeout(Duration.ofSeconds(4)).setReadTimeout(Duration.ofSeconds(30)).build();
+        boundedHttp=builder.setConnectTimeout(Duration.ofMillis(250)).setReadTimeout(Duration.ofSeconds(1)).build();
         this.host=host;
         this.key=key;
         this.model=model;
@@ -43,40 +40,40 @@ public class BailianGateway {
     public boolean enabled() { return !key.isBlank(); }
 
     private JsonNode call(String path,Map<String,Object> payload) {
+        return call(http, path, payload);
+    }
+
+    private JsonNode call(RestTemplate client, String path, Map<String,Object> payload) {
         if (!enabled()) throw new IllegalArgumentException("客服模型尚未配置");
         HttpHeaders headers=new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(key);
-        return http.postForObject(host+path,new HttpEntity<>(payload,headers),JsonNode.class);
+        return client.postForObject(host+path,new HttpEntity<>(payload,headers),JsonNode.class);
     }
 
     private JsonNode callBounded(String path, Map<String,Object> payload, long allowedMs) {
         if (!enabled()) throw new IllegalArgumentException("客服模型尚未配置");
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(host + path))
-                    .timeout(Duration.ofMillis(allowedMs))
-                    .header("Content-Type", "application/json")
-                    .header("Authorization", "Bearer " + key)
-                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload)))
-                    .build();
-            CompletableFuture<HttpResponse<String>> response = bounded.sendAsync(
-                    request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            Future<JsonNode> response = boundedRequests.submit(() -> call(boundedHttp, path, payload));
             try {
-                // Bound the full response, including a body that arrives in small chunks.
-                HttpResponse<String> result = response.get(allowedMs, TimeUnit.MILLISECONDS);
-                if (result.statusCode() / 100 != 2) throw new IllegalStateException("百炼返回 HTTP " + result.statusCode());
-                return json.readTree(result.body());
+                return response.get(allowedMs, TimeUnit.MILLISECONDS);
             } finally {
                 if (!response.isDone()) response.cancel(true);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new ResourceAccessException("限时请求被中断", new java.io.IOException(e));
-        } catch (ExecutionException | TimeoutException e) {
-            throw new ResourceAccessException("限时请求不可用", new java.io.IOException(e));
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("百炼 JSON 无法解析", e);
+            throw new ResourceAccessException("限时请求被中断", new IOException(e));
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof RuntimeException) throw (RuntimeException)e.getCause();
+            throw new IllegalStateException("限时请求不可用", e);
+        } catch (TimeoutException | RejectedExecutionException e) {
+            throw new ResourceAccessException("限时请求超时或已达到并发上限", new IOException(e));
         }
+    }
+
+    @PreDestroy
+    void closeBoundedRequests() {
+        boundedRequests.shutdownNow();
     }
 
     public JsonNode chat(List<?> messages,List<?> tools) {

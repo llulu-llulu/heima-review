@@ -1,6 +1,5 @@
 package com.hmdp.dining.support;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.Test;
 import org.springframework.boot.web.client.RestTemplateBuilder;
@@ -35,15 +34,16 @@ public class BailianDeadlineTest {
             }
         });
         provider.start();
+        BailianGateway gateway = new BailianGateway(new RestTemplateBuilder(),
+                "http://127.0.0.1:" + provider.getAddress().getPort(), "fixture", "unused");
         try {
-            BailianGateway gateway = new BailianGateway(new RestTemplateBuilder(), new ObjectMapper(),
-                    "http://127.0.0.1:" + provider.getAddress().getPort(), "fixture", "unused");
             long start = System.nanoTime();
             assertThrows(ResourceAccessException.class, () -> gateway.embedBounded("test"));
             assertEquals(0, bodyStarted.getCount());
             assertTrue("client should leave before the complete response body",
                     TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 1800);
         } finally {
+            gateway.closeBoundedRequests();
             provider.stop(0);
         }
     }
