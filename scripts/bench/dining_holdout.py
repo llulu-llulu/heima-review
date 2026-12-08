@@ -75,6 +75,7 @@ def retrieval_summary(rows):
         "p95_ms": p95([r["ms"] for r in rows if r["valid"]]),
         "rerank_calls": sum(r["rerankAttempted"] is True for r in rows),
         "rerank_fallbacks": sum(r.get("fallback", False) for r in rows),
+        "lexical_fallbacks": sum(r["strategy"] == "bm25+budget" for r in rows),
         "stage_p95_ms": {stage:p95([r["stageMs"][stage] for r in rows if stage in r.get("stageMs", {})])
                          for stage in ("embedding", "qdrant", "reranking")},
         "wrong_top_with_agreement": sum(r["strategy"].endswith("+agreement") and r["rank"] != 1 for r in rows),
@@ -127,7 +128,8 @@ async def main():
                     agreed = strategy == "bm25+dense+rrf+agreement" and attempted is False
                     fallback = mode == "budgeted" and (strategy == "bm25+dense+rrf+budget" or
                                                         (strategy == "bm25+dense+rrf" and attempted))
-                    valid = scoped and (reranked or (mode != "rerank" and agreed) or fallback)
+                    lexical_fallback = mode == "budgeted" and strategy == "bm25+budget" and attempted is False
+                    valid = scoped and (reranked or (mode != "rerank" and agreed) or fallback or lexical_fallback)
                     rank = ids.index(case["gold"]) + 1 if valid and case["gold"] in ids else 0
                     return {**case, "mode": mode, "strategy": strategy, "valid": valid, "scoped": scoped,
                             "rerankAttempted": attempted, "rank": rank, "references": ids,
