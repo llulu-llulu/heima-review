@@ -986,6 +986,86 @@
           "cloud_requests": 0
         }
       ]
+    },
+    {
+      "run": 47981534283,
+      "attempt": 2,
+      "job": 147196894585,
+      "artifact": 16132982989,
+      "commit": "5a9afcd2961dded09a74b7f70670e533c21c344a",
+      "records": [
+        {
+          "name": "rag-bm25",
+          "questions": 200,
+          "valid": 200,
+          "recall5": 0.99,
+          "recall10": 0.995,
+          "mrr10": 0.95806,
+          "p95_ms": 21.55,
+          "strategy_seen": [
+            "bm25"
+          ]
+        },
+        {
+          "name": "rag-dense",
+          "questions": 200,
+          "valid": 200,
+          "recall5": 0.995,
+          "recall10": 1,
+          "mrr10": 0.96333,
+          "p95_ms": 543.49,
+          "strategy_seen": [
+            "dense"
+          ]
+        },
+        {
+          "name": "rag-hybrid",
+          "questions": 200,
+          "valid": 200,
+          "recall5": 0.995,
+          "recall10": 1,
+          "mrr10": 0.98183,
+          "p95_ms": 551.03,
+          "strategy_seen": [
+            "bm25+dense+rrf"
+          ]
+        },
+        {
+          "name": "rag-rerank",
+          "questions": 200,
+          "valid": 200,
+          "recall5": 1,
+          "recall10": 1,
+          "mrr10": 1,
+          "p95_ms": 961.14,
+          "strategy_seen": [
+            "bm25+dense+rrf+rerank"
+          ]
+        },
+        {
+          "name": "bailian",
+          "status": "called",
+          "indexed_points": 40,
+          "examples": [
+            {
+              "question": "一张点餐单里重复扣款怎么处理，需要什么材料？",
+              "answer": "根据我们的政策，处理点餐单重复扣款需要提供以下材料：\n\n- 两个支付流水号\n- 同一订单编号\n\n门店会对账确认重复收款后，会退回多收的款项。\n\n如果您有具体的订单和支付信息，我可以帮您进一步查询订单状态。",
+              "references": [
+                "8329bb09-e825-385e-a14d-9205076ac01f",
+                "9058bc4b-92d0-3baa-a779-72c520709d6d",
+                "745b461c-1070-3031-a03c-59fe6feca88c",
+                "696805fc-3d2a-3143-bc61-be3843eb4a8f",
+                "efa230a2-1de8-3a5e-bc6b-b75f86fc3d2a"
+              ]
+            },
+            {
+              "question": "这家店的地址是什么？请用门店工具查一下。",
+              "answer": "本店地址是：测试地址。",
+              "references": []
+            }
+          ]
+        }
+      ]
     }
   ]
 }
