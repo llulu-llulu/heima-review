@@ -52,6 +52,9 @@ def summarize(mode,rows):
             "rerank_successes":sum(r["strategy"]==STRATEGY["rerank"] for r in rows),
             "unknown_attempts":sum(r["rerank_attempted"] is None for r in rows),
             "lexical_fallbacks":sum(r["strategy"]=="bm25+budget" for r in rows),
+            "dense_completed":sum(r["strategy"].startswith("bm25+dense") or r["strategy"]=="dense" for r in rows),
+            "fallback_causes":dict(Counter(r["failure"]["stage"]+":"+r["failure"]["exception"]
+                                           for r in rows if r["failure"])),
             "rrf_fallbacks":sum(mode=="budgeted" and r["strategy"] in ("bm25+dense+rrf+budget","bm25+dense+rrf") for r in rows),
             "stage_p95_ms":{stage:p95([r["stage_ms"][stage] for r in rows if stage in r["stage_ms"]])
                             for stage in ("embedding","qdrant","reranking")},
@@ -74,6 +77,7 @@ async def main():
                 at=time.perf_counter()
                 attempted=None
                 stages={}
+                failure={}
                 try:
                     args=urlencode({"shopId":SHOP,"query":q["question"],"mode":mode})
                     data=await api(s,"dining/benchmark/search?"+args,token)
@@ -81,6 +85,7 @@ async def main():
                     strategy=data["strategy"]
                     attempted=data["rerankAttempted"]
                     stages=data.get("stageMs",{})
+                    failure=data.get("retrievalFailure",{})
                     if mode in ("adaptive","budgeted"):
                         valid=(strategy==STRATEGY["rerank"] and attempted) or (strategy==STRATEGY["hybrid"]+"+agreement" and not attempted)
                         if mode=="budgeted":
@@ -94,7 +99,7 @@ async def main():
                 except Exception as exc:
                     ids=[]; valid=False; pos=0; strategy=type(exc).__name__
                 return {**q,"ids":ids,"rank":pos,"valid":valid,"strategy":strategy,"rerank_attempted":attempted,
-                        "stage_ms":stages,"ms":round((time.perf_counter()-at)*1000,2)}
+                        "stage_ms":stages,"failure":failure,"ms":round((time.perf_counter()-at)*1000,2)}
         def report(mode,rows):
             save("rag-"+mode+"-per-query",rows)
             emit("rag-"+mode,summarize(mode,rows))
