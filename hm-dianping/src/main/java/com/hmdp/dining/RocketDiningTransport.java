@@ -23,6 +23,8 @@ public class RocketDiningTransport implements DiningTransport {
     private final DefaultMQProducer producer=new DefaultMQProducer("dining-publisher");
     private final DefaultMQPushConsumer consumer=new DefaultMQPushConsumer("dining-fulfillment");
     private final DiningOrderService orders;
+    @Value("${dining.max-reconsume-times:8}")
+    private int reconsumeTimes;
 
     public RocketDiningTransport(DiningOrderService orders,@Value("${dining.namesrv:localhost:9876}") String namesrv) {
         this.orders=orders;
@@ -33,7 +35,7 @@ public class RocketDiningTransport implements DiningTransport {
     @PostConstruct
     public void start() throws Exception {
         consumer.setConsumeMessageBatchMaxSize(1);
-        consumer.setMaxReconsumeTimes(8);
+        consumer.setMaxReconsumeTimes(reconsumeTimes);
         consumer.setConsumeFromWhere(org.apache.rocketmq.common.consumer.ConsumeFromWhere.CONSUME_FROM_FIRST_OFFSET);
         consumer.setPostSubscriptionWhenPull(true);
         consumer.subscribe(TOPIC,"*");
