@@ -84,6 +84,8 @@ def main():
     query = "dining/support/search?" + urlencode({"shopId": 1, "query": "取消政策"})
     until(lambda: ok(request(query, user))["strategy"] == "bm25+dense+rrf+rerank", "Qdrant index not ready")
     assert chat("取消政策")["references"]
+    price = chat("番茄鸡蛋饭多少钱？")
+    assert price["answer"] == "番茄鸡蛋饭售价 18 元。" and len(price["references"]) == 1
     slot = json.loads(chat("slots")["answer"])["slots"][0]["slot"]
     proposal = chat("book " + slot)["pendingReservations"][0]
     confirm = "dining/support/reservations/" + proposal["token"] + "/confirm"
