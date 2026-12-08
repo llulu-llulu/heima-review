@@ -23,6 +23,8 @@ public class DiningKnowledge {
     private final RestTemplate qdrant;
     private final String collection;
     private final boolean indexEnabled;
+    @Value("${dining.retrieval-mode:auto}")
+    private String retrievalMode = "auto";
 
     public DiningKnowledge(DiningCatalog catalog,JdbcTemplate db,BailianGateway model,RestTemplateBuilder builder,
             @Value("${dining.qdrant:http://localhost:6333}") String url,@Value("${dining.index-enabled:false}") boolean indexEnabled) {
@@ -70,17 +72,18 @@ public class DiningKnowledge {
     }
 
     public Map<String,Object> search(long shop,String query) {
-        return search(shop,query,"auto",5);
+        return search(shop,query,retrievalMode,5);
     }
 
     public Map<String,Object> search(long shop,String query,String mode,int limit) {
-        if (!List.of("auto","bm25","dense","hybrid","rerank").contains(mode) || limit<1 || limit>20)
+        if (!List.of("auto","bm25","dense","hybrid","rerank","adaptive").contains(mode) || limit<1 || limit>20)
             throw new IllegalArgumentException("无效的检索策略或条数");
         if(query==null || query.isBlank() || query.length()>1000) throw new IllegalArgumentException("查询内容无效");
         Map<String,String> docs=corpus(shop);
         List<String> lexical=HybridRanking.bm25(query,docs);
         List<String> ranked=lexical;
         String method="bm25";
+        boolean rerankAttempted=false;
         if(!"bm25".equals(mode) && model.enabled() && !docs.isEmpty()) {
             try {
                 Map<String,Object> filter=Map.of("must",List.of(Map.of("has_id",docs.keySet())));
@@ -95,9 +98,12 @@ public class DiningKnowledge {
                     } else {
                         ranked=HybridRanking.fuse(lexical,dense);
                         method="bm25+dense+rrf";
-                        if (!"hybrid".equals(mode)) {
+                        if ("adaptive".equals(mode) && !lexical.isEmpty() && lexical.get(0).equals(dense.get(0))) {
+                            method += "+agreement";
+                        } else if (!"hybrid".equals(mode)) {
                             List<String> candidates=ranked.stream().map(docs::get).collect(Collectors.toList());
                             List<String> reranked=new ArrayList<>();
+                            rerankAttempted=true;
                             for(JsonNode item:model.rerank(query,candidates,limit))
                                 reranked.add(ranked.get(item.get("index").asInt()));
                             if(!reranked.isEmpty()) { ranked=reranked; method+="+rerank"; }
@@ -109,6 +115,6 @@ public class DiningKnowledge {
             }
         }
         List<Map<String,String>> hits=ranked.stream().limit(limit).map(id->Map.of("documentId",id,"text",docs.get(id))).collect(Collectors.toList());
-        return Map.of("strategy",method,"references",hits);
+        return Map.of("strategy",method,"references",hits,"rerankAttempted",rerankAttempted);
     }
 }
