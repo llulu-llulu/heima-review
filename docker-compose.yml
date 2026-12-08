@@ -76,6 +76,7 @@ services:
       DINING_AI_KEY: ${DASHSCOPE_API_KEY:-}
       DINING_AI_HOST: ${DASHSCOPE_HOST:-https://dashscope.aliyuncs.com}
       DINING_AI_MODEL: ${DINING_AI_MODEL:-qwen-plus}
+      DINING_RETRIEVAL_MODE: ${DINING_RETRIEVAL_MODE:-auto}
       DINING_INDEX_ENABLED: ${DINING_INDEX_ENABLED:-false}
       DINING_DEMO_PAYMENT: ${DINING_DEMO_PAYMENT:-false}
       JAVA_OPTS: "-Xms256m -Xmx512m"
