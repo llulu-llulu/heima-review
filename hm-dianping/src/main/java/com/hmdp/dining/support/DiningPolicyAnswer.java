@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class DiningPolicyAnswer {
@@ -16,6 +17,7 @@ final class DiningPolicyAnswer {
     private static final Pattern FUTURE_DAY = Pattern.compile("下次|那天|当天");
     private static final Pattern DAY = Pattern.compile("周[一二三四五六日末]|星期[一二三四五六日天]|礼拜[一二三四五六日天]|工作日|[0-9]{1,2}月[0-9]{1,2}[日号]");
     private static final Pattern PRICE = Pattern.compile("多少钱|多少元|售价|单价|价格|怎么收费");
+    private static final Pattern FOLLOW_UP_MATERIAL = Pattern.compile("(?:还|也)需要.{0,12}(取餐码|订单号|外袋标签|外封签|小票|照片|视频|打印单)");
 
     private DiningPolicyAnswer() {}
 
@@ -45,6 +47,18 @@ final class DiningPolicyAnswer {
         Map<String,String> source = evidence.get(label);
         if (source == null) return Optional.empty();
         return Optional.of(new Reply(source.get("text"), List.of(source)));
+    }
+
+    static Optional<Reply> materialFollowUp(String question, String previousReply, Map<String,Map<String,String>> evidence) {
+        Matcher material = FOLLOW_UP_MATERIAL.matcher(question);
+        if (!material.find()) return Optional.empty();
+        for (String label : List.of("漏送退款", "送错退款")) {
+            Map<String,String> source = evidence.get(label);
+            if (source != null && previousReply.equals(source.get("text")) && source.get("text").contains(material.group(1))) {
+                return quote(evidence, label);
+            }
+        }
+        return Optional.empty();
     }
 
     static boolean asksMenuPrice(String question) {

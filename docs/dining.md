@@ -20,7 +20,11 @@
 
 限时策略共用每实例最多 16 个工作线程的执行池。池满、向量调用超时、上游限流或返回 5xx 时，检索会回退到 BM25。在启用了百炼索引的临时评测环境中运行 `python scripts/bench/rag.py --concurrency-sweep`，可复跑并发阶梯并获取逐题结果。[并发验收与实测边界](dining-release-validation.md#单实例并发降级与恢复)
 
+有大量相同问法时可选 `DINING_RETRIEVAL_MODE=hybrid-budgeted-cached`。该模式复用门店内相同查询的向量，仍检索当前文档。测试环境使用 `python scripts/bench/rag.py --cache-sweep` 对比预热缓存前后。[向量缓存对照](dining-release-validation.md#重复查询的向量缓存)
+
 ### 演示路径
+
+可按三分钟演示顺序展示堂食、外卖和客服引用，并对照故障和压测证据。[演示与面试说明](dining-demo-interview.md)
 
 1. 在本地临时环境启动前，将 `DINING_DEMO_PAYMENT` 设为 `true`。在点餐页用右上角入口登录，测试手机号可使用 `13800007801`。点击发送验证码后再运行 Redis 查询命令。
 2. 打开门店 1 菜单。先选堂食，填写桌号并提交。刷新订单进入待支付后，点模拟支付并复制订单号。有百炼配置时，向客服输入「查询订单」及复制的订单号。

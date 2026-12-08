@@ -66,7 +66,7 @@ public class DiningKnowledge {
         return sku.get("name") + "：" + sku.get("description") + " 售价（分）" + sku.get("price_cents");
     }
 
-    Optional<DiningPolicyAnswer.Reply> policyAnswer(long shop, String question) {
+    Optional<DiningPolicyAnswer.Reply> policyAnswer(long shop, String question, String previousReply) {
         Map<String,Map<String,String>> evidence = new HashMap<>();
         Set<String> ambiguous = new HashSet<>();
         Map<String,String> types = Map.of("漏送退款", "refund", "送错退款", "refund", "夜间配送", "delivery", "包间", "faq");
@@ -82,7 +82,8 @@ public class DiningKnowledge {
             if (evidence.put(label, Map.of("documentId", id, "text", text)) != null) ambiguous.add(label);
         }
         ambiguous.forEach(evidence::remove);
-        Optional<DiningPolicyAnswer.Reply> policy = DiningPolicyAnswer.from(question, evidence);
+        Optional<DiningPolicyAnswer.Reply> policy = DiningPolicyAnswer.from(question, evidence)
+                .or(() -> DiningPolicyAnswer.materialFollowUp(question, previousReply, evidence));
         if (policy.isPresent() || !DiningPolicyAnswer.asksMenuPrice(question)) return policy;
         List<Map<String,Object>> matches = catalog.menu(shop).stream()
                 .filter(sku -> question.contains(sku.get("name").toString()))

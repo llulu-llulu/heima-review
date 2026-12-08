@@ -30,4 +30,14 @@ public class DiningPolicyAnswerTest {
                 .orElseThrow().answer.contains("漏送还是送错"));
         assertTrue(DiningPolicyAnswer.from("帮我查一下我的那单到哪一步了。", docs).isEmpty());
     }
+
+    @Test public void materialFollowUpReusesOnlyTheCurrentOriginalPolicyEvidence() {
+        Map<String,Map<String,String>> evidence = Map.of("漏送退款",
+                Map.of("documentId", "new-document", "text", "漏送退款。须提供取餐码和外袋标签。"));
+        String active = evidence.get("漏送退款").get("text");
+        assertEquals("new-document", DiningPolicyAnswer.materialFollowUp("还需要我交取餐码吗？", active, evidence)
+                .orElseThrow().references.get(0).get("documentId"));
+        assertTrue(DiningPolicyAnswer.materialFollowUp("还需要我交取餐码吗？", "漏送退款。旧规则。", evidence).isEmpty());
+        assertTrue(DiningPolicyAnswer.materialFollowUp("还需要我交照片吗？", active, evidence).isEmpty());
+    }
 }

@@ -81,9 +81,12 @@ public class DiningAssistant {
                 "预约必须用户确认，准备成功只表示待确认。")));
         List<String> history=redis.opsForList().range(key,-12,-1);
         if(history!=null) history.forEach(m->messages.add(parse(m)));
+        JsonNode previous = history == null || history.isEmpty() ? null : parse(history.get(history.size()-1));
+        String previousReply = previous != null && "assistant".equals(previous.path("role").asText())
+                ? previous.path("content").asText() : "";
         Map<String,String> input=Map.of("role","user","content",question);
         messages.add(input);
-        Optional<DiningPolicyAnswer.Reply> policy = knowledge.policyAnswer(shop, question);
+        Optional<DiningPolicyAnswer.Reply> policy = knowledge.policyAnswer(shop, question, previousReply);
         if (policy.isPresent()) {
             DiningPolicyAnswer.Reply reply = policy.get();
             return remember(key, input, reply.answer, reply.references, List.of());
