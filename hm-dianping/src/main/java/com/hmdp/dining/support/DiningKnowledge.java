@@ -70,12 +70,18 @@ public class DiningKnowledge {
     }
 
     public Map<String,Object> search(long shop,String query) {
+        return search(shop,query,"auto",5);
+    }
+
+    public Map<String,Object> search(long shop,String query,String mode,int limit) {
+        if (!List.of("auto","bm25","dense","hybrid","rerank").contains(mode) || limit<1 || limit>20)
+            throw new IllegalArgumentException("无效的检索策略或条数");
         if(query==null || query.isBlank() || query.length()>1000) throw new IllegalArgumentException("查询内容无效");
         Map<String,String> docs=corpus(shop);
         List<String> lexical=HybridRanking.bm25(query,docs);
         List<String> ranked=lexical;
         String method="bm25";
-        if(model.enabled() && !docs.isEmpty()) {
+        if(!"bm25".equals(mode) && model.enabled() && !docs.isEmpty()) {
             try {
                 Map<String,Object> filter=Map.of("must",List.of(Map.of("has_id",docs.keySet())));
                 JsonNode points=qdrant.postForObject(collection+"/points/search",
@@ -83,19 +89,26 @@ public class DiningKnowledge {
                 List<String> dense=new ArrayList<>();
                 for(JsonNode point:points.path("result")) dense.add(point.get("id").asText());
                 if(!dense.isEmpty()) {
-                    ranked=HybridRanking.fuse(lexical,dense);
-                    method="bm25+dense+rrf";
-                    List<String> candidates=ranked.stream().map(docs::get).collect(Collectors.toList());
-                    List<String> reranked=new ArrayList<>();
-                    for(JsonNode item:model.rerank(query,candidates))
-                        reranked.add(ranked.get(item.get("index").asInt()));
-                    if(!reranked.isEmpty()) { ranked=reranked; method+="+rerank"; }
+                    if ("dense".equals(mode)) {
+                        ranked=dense;
+                        method="dense";
+                    } else {
+                        ranked=HybridRanking.fuse(lexical,dense);
+                        method="bm25+dense+rrf";
+                        if (!"hybrid".equals(mode)) {
+                            List<String> candidates=ranked.stream().map(docs::get).collect(Collectors.toList());
+                            List<String> reranked=new ArrayList<>();
+                            for(JsonNode item:model.rerank(query,candidates,limit))
+                                reranked.add(ranked.get(item.get("index").asInt()));
+                            if(!reranked.isEmpty()) { ranked=reranked; method+="+rerank"; }
+                        }
+                    }
                 }
             } catch (RestClientException | IllegalStateException e) {
                 log.warn("Dining retrieval fallback: {}",e.getClass().getSimpleName());
             }
         }
-        List<Map<String,String>> hits=ranked.stream().limit(5).map(id->Map.of("documentId",id,"text",docs.get(id))).collect(Collectors.toList());
+        List<Map<String,String>> hits=ranked.stream().limit(limit).map(id->Map.of("documentId",id,"text",docs.get(id))).collect(Collectors.toList());
         return Map.of("strategy",method,"references",hits);
     }
 }

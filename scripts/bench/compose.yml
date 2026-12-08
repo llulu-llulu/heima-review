@@ -1,0 +1,11 @@
+services:
+  app:
+    build:
+      dockerfile: Dockerfile.ci
+    environment:
+      DINING_TRANSPORT: ${BENCH_TRANSPORT:-rocketmq}
+      DINING_BENCHMARK_ENABLED: "true"
+      DINING_INDEX_ENABLED: ${BENCH_INDEX:-false}
+      DINING_INDEX_INTERVAL_MS: "15000"
+      DINING_AI_HOST: https://dashscope.aliyuncs.com
+      DINING_AI_KEY: ${DASHSCOPE_API_KEY:-}

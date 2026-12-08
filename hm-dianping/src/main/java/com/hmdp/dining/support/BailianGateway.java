@@ -50,9 +50,9 @@ public class BailianGateway {
         return vector;
     }
 
-    public JsonNode rerank(String query,List<String> candidates) {
+    public JsonNode rerank(String query,List<String> candidates,int limit) {
         JsonNode result=call("/compatible-api/v1/reranks",Map.of("model","qwen3-rerank","query",query,"documents",candidates,
-                "top_n",Math.min(5,candidates.size()))).path("results");
+                "top_n",Math.min(limit,candidates.size()))).path("results");
         if (!result.isArray()) throw new IllegalStateException("百炼没有返回排序结果");
         return result;
     }

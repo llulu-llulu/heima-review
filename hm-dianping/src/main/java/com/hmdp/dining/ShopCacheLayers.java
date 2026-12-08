@@ -30,6 +30,9 @@ public class ShopCacheLayers {
     private final Cache<Long,Shop> local=Caffeine.newBuilder().maximumSize(4000).expireAfterWrite(12,TimeUnit.SECONDS).build();
     private final Cache<Long,List<Map<String,Object>>> menus=Caffeine.newBuilder().maximumSize(2000).expireAfterWrite(12,TimeUnit.SECONDS).build();
     private final ObjectMapper json;
+    private final java.util.concurrent.atomic.LongAdder menuReads = new java.util.concurrent.atomic.LongAdder();
+    private final java.util.concurrent.atomic.LongAdder menuRedisHits = new java.util.concurrent.atomic.LongAdder();
+    private final java.util.concurrent.atomic.LongAdder menuDbReads = new java.util.concurrent.atomic.LongAdder();
     private final JdbcTemplate db;
     private final StringRedisTemplate redis;
     private final RBloomFilter<Long> known;
@@ -66,11 +69,16 @@ public class ShopCacheLayers {
     }
 
     public List<Map<String,Object>> menu(long id,Function<Long,List<Map<String,Object>>> loader) {
+        menuReads.increment();
         return menus.get(id,shop->{
             String key="dining:menu:"+shop;
             String cached=redis.opsForValue().get(key);
             try {
-                if (cached!=null) return json.readValue(cached,new TypeReference<List<Map<String,Object>>>() {});
+                if (cached!=null) {
+                    menuRedisHits.increment();
+                    return json.readValue(cached,new TypeReference<List<Map<String,Object>>>() {});
+                }
+                menuDbReads.increment();
                 List<Map<String,Object>> rows=loader.apply(shop);
                 redis.opsForValue().set(key,json.writeValueAsString(rows),
                         120+java.util.concurrent.ThreadLocalRandom.current().nextInt(30),TimeUnit.SECONDS);
@@ -82,6 +90,10 @@ public class ShopCacheLayers {
     private void invalidateLocal(long shop) {
         local.invalidate(shop);
         menus.invalidate(shop);
+    }
+
+    public Map<String,Long> menuCounts() {
+        return Map.of("requests",menuReads.sum(),"l2",menuRedisHits.sum(),"db",menuDbReads.sum());
     }
 
     @Scheduled(fixedDelay=500)
