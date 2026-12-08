@@ -33,3 +33,5 @@ jobs:
             docker cp "$broker_id:/home/rocketmq/logs/rocketmqlogs/broker.log" "$RUNNER_TEMP/dining-broker.log" && tail -60 "$RUNNER_TEMP/dining-broker.log" || true
           fi
           docker compose logs app | grep -E 'Exception|ERROR|Caused by:' | tail -50 || true
+          docker compose exec -T broker sh mqadmin consumerProgress -n namesrv:9876 -g dining-fulfillment || true
+          docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" -e "SELECT id,status FROM dining_order; SELECT id,order_id,kind,attempts FROM dining_event"' || true

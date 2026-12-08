@@ -35,13 +35,16 @@ public class RocketDiningTransport implements DiningTransport {
         consumer.setConsumeMessageBatchMaxSize(1);
         consumer.setMaxReconsumeTimes(8);
         consumer.setConsumeFromWhere(org.apache.rocketmq.common.consumer.ConsumeFromWhere.CONSUME_FROM_FIRST_OFFSET);
-        consumer.subscribe(TOPIC,"CREATE || EXPIRE");
+        consumer.setPostSubscriptionWhenPull(true);
+        consumer.subscribe(TOPIC,"*");
         consumer.registerMessageListener((MessageListenerConcurrently)(messages,ctx)->{
             for (MessageExt message:messages) {
                 String id=new String(message.getBody(),StandardCharsets.UTF_8);
                 try {
                     if ("EXPIRE".equals(message.getTags())) orders.expire(id);
-                    else orders.create(id);
+                    else if ("CREATE".equals(message.getTags())) orders.create(id);
+                    else throw new IllegalArgumentException("未知订单消息类型");
+                    log.info("Handled dining event {} for {}",message.getTags(),id);
                 } catch (RuntimeException e) {
                     log.warn("Dining message {} for {} will retry",message.getMsgId(),id,e);
                     return ConsumeConcurrentlyStatus.RECONSUME_LATER;

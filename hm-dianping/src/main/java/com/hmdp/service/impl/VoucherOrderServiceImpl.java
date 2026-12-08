@@ -229,6 +229,10 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         String message = null;
         try {
             Map<Object, Object> value = record.getValue();
+            if ("1".equals(value.get("_init"))) {
+                stringRedisTemplate.opsForStream().acknowledge(ORDER_STREAM, ORDER_GROUP, record.getId());
+                return;
+            }
             message = JSONUtil.toJsonStr(value);
             VoucherOrder voucherOrder = JSONUtil.toBean(message, VoucherOrder.class);
             handleVoucherOrder(voucherOrder);

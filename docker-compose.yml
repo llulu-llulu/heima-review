@@ -58,8 +58,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      broker:
-        condition: service_healthy
+      dining-topic:
+        condition: service_completed_successfully
     environment:
       DB_HOST: mysql
       DB_PORT: 3306
@@ -139,6 +139,14 @@ services:
       interval: 15s
       timeout: 12s
       retries: 12
+    networks: [hmdp-net]
+
+  dining-topic:
+    image: apache/rocketmq:4.9.6
+    depends_on:
+      broker:
+        condition: service_healthy
+    command: sh mqadmin updateTopic -n namesrv:9876 -c DiningCluster -t DiningOrders -r 4 -w 4
     networks: [hmdp-net]
 
   qdrant:

@@ -6,6 +6,9 @@ services:
       - ./scripts/dining-provider-fixture.py:/provider.py:ro
     networks: [hmdp-net]
   app:
+    build:
+      context: ./hm-dianping
+      dockerfile: Dockerfile.ci
     environment:
       DINING_AI_HOST: http://dining-fixture:8123
       DINING_AI_KEY: local-functional-check
