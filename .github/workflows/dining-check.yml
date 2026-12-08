@@ -25,4 +25,11 @@ jobs:
         run: python3 scripts/dining-smoke.py
       - name: Show service states on failure
         if: failure()
-        run: docker compose ps -a
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=80 broker broker-storage mysql
+          broker_id=$(docker compose ps -aq broker)
+          if [ -n "$broker_id" ]; then
+            docker cp "$broker_id:/home/rocketmq/logs/rocketmqlogs/broker.log" "$RUNNER_TEMP/dining-broker.log" && tail -60 "$RUNNER_TEMP/dining-broker.log" || true
+          fi
+          docker compose logs app | grep -E 'Exception|ERROR|Caused by:' | tail -50 || true

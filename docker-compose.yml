@@ -113,9 +113,21 @@ services:
       JAVA_OPT_EXT: "-Xms128m -Xmx128m -Xmn48m"
     networks: [hmdp-net]
 
+  broker-storage:
+    image: apache/rocketmq:4.9.6
+    user: "0:0"
+    network_mode: none
+    entrypoint: ["sh", "-ec", "chown $$(id -u rocketmq):$$(id -g rocketmq) /home/rocketmq/store"]
+    volumes:
+      - rocket-data:/home/rocketmq/store
+
   broker:
     image: apache/rocketmq:4.9.6
-    depends_on: [namesrv]
+    depends_on:
+      namesrv:
+        condition: service_started
+      broker-storage:
+        condition: service_completed_successfully
     command: sh mqbroker -n namesrv:9876 -c /home/rocketmq/dining-broker.conf
     environment:
       JAVA_OPT_EXT: "-Xms256m -Xmx256m -Xmn96m"
