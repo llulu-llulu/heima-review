@@ -49,6 +49,7 @@ def summarize(mode,rows):
             "recall10":sum(0<x<=10 for x in ranks)/len(rows),"mrr10":round(sum(1/x for x in ranks if x)/len(rows),5),
             "p95_ms":p95([r["ms"] for r in rows if r["valid"]]),"strategy_seen":sorted(set(r["strategy"] for r in rows)),
             "rerank_attempts":sum(r["rerank_attempted"] is True for r in rows),
+            "rerank_successes":sum(r["strategy"]==STRATEGY["rerank"] for r in rows),
             "unknown_attempts":sum(r["rerank_attempted"] is None for r in rows),
             "lexical_fallbacks":sum(r["strategy"]=="bm25+budget" for r in rows),
             "rrf_fallbacks":sum(mode=="budgeted" and r["strategy"] in ("bm25+dense+rrf+budget","bm25+dense+rrf") for r in rows),
@@ -84,6 +85,8 @@ async def main():
                         valid=(strategy==STRATEGY["rerank"] and attempted) or (strategy==STRATEGY["hybrid"]+"+agreement" and not attempted)
                         if mode=="budgeted":
                             valid=valid or strategy in ("bm25+budget", STRATEGY["hybrid"]+"+budget") or (strategy==STRATEGY["hybrid"] and attempted)
+                    elif mode=="hybrid-budgeted":
+                        valid=attempted is False and strategy in (STRATEGY["hybrid"],"bm25+budget")
                     else:
                         valid=strategy==STRATEGY[mode]
                     valid=bool(valid and set(ids).issubset(document_ids))
@@ -118,8 +121,8 @@ async def main():
                 continue
             if not await evaluate(mode):
                 complete = False
-        # Alternate the order of the two policies across the frozen shuffle on the same runner.
-        policies=("adaptive","rerank","budgeted") if options.all_strategies else ("adaptive","budgeted")
+        # Alternate the policy order per query on the same runner.
+        policies=("adaptive","rerank","budgeted","hybrid-budgeted") if options.all_strategies else ("budgeted","hybrid-budgeted")
         paired = [(mode, q) for i, q in enumerate(questions)
                   for mode in (policies if i % 2 else policies[::-1])]
         rows = await asyncio.gather(*(rank(mode, q) for mode, q in paired))
