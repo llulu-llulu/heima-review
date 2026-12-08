@@ -58,6 +58,6 @@ Nginx 使用 `/api` 前缀，后端直连使用表内路径。所有餐饮接口
 
 GitHub Actions 另起临时 Compose 环境运行 `scripts/dining-smoke.py`。该用例访问 Nginx 和 Spring Boot 的正式 HTTP 入口，经过真实 MySQL、Redis、RocketMQ 和 Qdrant。百炼使用确定性的 HTTP 测试服务，验证请求格式、引用和工具调用，避免产生云端用量。该脚本依赖全新的示例库存，只用于临时环境。
 
-`mvn -f hm-dianping/pom.xml test` 运行回归测试。订单功能测试采用 H2 MySQL 模式和模拟的 Redis 脚本返回值。实际 Redis、RocketMQ、Qdrant 和百炼需要使用对应服务联调。当前阶段只做功能验证，性能与召回质量另行测量。
+`mvn -f hm-dianping/pom.xml test` 运行回归测试。订单单元测试使用 H2 MySQL 模式和模拟的 Redis 脚本返回值。独立压测在 Docker 中启动 MySQL、Redis 和 RocketMQ，记录客户端下单耗时并核对每种菜品的库存。缓存命中、订单对账及 200 题检索基线见[本轮实测报告](dining-benchmark-2026-12-08.md)。
 
 设计参考采用 [DineFlow-AI](https://github.com/du-labs1/DineFlow-AI) 的餐饮助手业务边界，以及 [macrozheng/mall 的订单服务](https://github.com/macrozheng/mall/blob/master/mall-portal/src/main/java/com/macro/mall/portal/service/impl/OmsPortalOrderServiceImpl.java) 的超时关单与库存处理场景。
