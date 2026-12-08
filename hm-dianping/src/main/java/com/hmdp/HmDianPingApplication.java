@@ -8,6 +8,7 @@ import org.springframework.context.annotation.EnableAspectJAutoProxy;
 @EnableAspectJAutoProxy(exposeProxy = true)
 @MapperScan("com.hmdp.mapper")
 @SpringBootApplication
+@org.springframework.scheduling.annotation.EnableScheduling
 public class HmDianPingApplication {
 
     public static void main(String[] args) {

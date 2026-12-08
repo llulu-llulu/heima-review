@@ -28,4 +28,6 @@ public interface IUserService extends IService<User> {
     Result recordUv();
 
     Result uvCount();
+
+    Result logout();
 }

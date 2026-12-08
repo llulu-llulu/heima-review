@@ -1,0 +1,27 @@
+services:
+  app:
+    environment:
+      DINING_MAX_RECONSUME_TIMES: '1'
+      DINING_DEMO_PAYMENT: 'true'
+  app-peer:
+    extends:
+      file: ./docker-compose.yml
+      service: app
+    container_name: hmdp-app-peer
+    image: ${COMPOSE_PROJECT_NAME:-dining}-app
+    build:
+      context: ./hm-dianping
+      dockerfile: Dockerfile.ci
+    ports: !override
+      - '8082:8081'
+    environment:
+      DINING_TRANSPORT: local
+      DINING_CACHE_LISTENER_ENABLED: ${BENCH_PEER_LISTENER:-true}
+    depends_on: !override
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  broker:
+    volumes:
+      - ./scripts/bench/resilience-broker.conf:/home/rocketmq/dining-broker.conf:ro

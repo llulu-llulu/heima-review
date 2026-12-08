@@ -1,0 +1,369 @@
+{
+  "shops": [
+    {
+      "id": 78101,
+      "name": "澄湾码头店",
+      "address": "灯塔路17号",
+      "documents": [
+        {
+          "kind": "dish",
+          "label": "桂花酸梅汤",
+          "body": "桂花酸梅汤由乌梅、山楂、冰糖和干桂花熬制，售价18元，只供应冷饮。",
+          "questions": [
+            {
+              "query": "码头店一杯桂花酸梅饮要多少钱？",
+              "answerPattern": "18\\s*元|十八元"
+            },
+            {
+              "query": "你们的桂花酸梅汤能点热的吗？",
+              "answerPattern": "只.*冷|仅.*冷|没有热|不能.*热|不.*热饮"
+            }
+          ]
+        },
+        {
+          "kind": "dish",
+          "label": "木樨米露",
+          "body": "木樨米露用糯米、燕麦奶与桂花制作，每瓶22元，不加乳制品。",
+          "questions": [
+            {
+              "query": "木樨米露用的是什么奶底？",
+              "answerPattern": "燕麦奶"
+            },
+            {
+              "query": "米露一瓶怎么收费？",
+              "answerPattern": "22\\s*元|二十二元"
+            }
+          ]
+        },
+        {
+          "kind": "refund",
+          "label": "漏送退款",
+          "body": "外卖漏送单品，需要在签收后90分钟内提交订单号和餐品全景照片。审核通过仅退漏送单品金额。",
+          "questions": [
+            {
+              "query": "打包送来少了一道菜，签收以后多久还能反馈？",
+              "answerPattern": "90\\s*分钟|九十分钟|1\\s*个半小时"
+            },
+            {
+              "query": "只收到了米饭，漏掉那份配菜要提交什么材料？",
+              "answerPattern": "订单.{0,3}[号编]|订单编号"
+            }
+          ]
+        },
+        {
+          "kind": "refund",
+          "label": "送错退款",
+          "body": "外卖送错菜品，需要在签收后45分钟内提交错送菜品照片及外包装标签。已拆封也可登记。",
+          "questions": [
+            {
+              "query": "餐送到了但是是别的菜，我有多长时间登记？",
+              "answerPattern": "45\\s*分钟|四十五分钟"
+            },
+            {
+              "query": "原本点汤却给了饭，除了拍餐品还要拍哪张凭证？",
+              "answerPattern": "包装.*标签|外包装标签"
+            }
+          ]
+        },
+        {
+          "kind": "delivery",
+          "label": "夜间配送",
+          "body": "配送截止时间为20:40，超过截止时间只能下自提单。周末执行相同时间。",
+          "questions": [
+            {
+              "query": "周六最后什么时候还能选择送餐上门？",
+              "answerPattern": "20[:：]40|八点四十|8[:：]40"
+            },
+            {
+              "query": "晚上八点五十还能送到家吗？",
+              "answerPattern": "自提"
+            }
+          ]
+        },
+        {
+          "kind": "faq",
+          "label": "包间",
+          "body": "包间最多容纳8人，提前至少1天电话登记，不收包间费。",
+          "questions": [
+            {
+              "query": "一间独立包房最多能坐多少人？",
+              "answerPattern": "8\\s*(人|位)|八(人|位)"
+            },
+            {
+              "query": "想坐包间需要多久前打电话登记？",
+              "answerPattern": "1\\s*天|一天"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 78102,
+      "name": "澄湾书院店",
+      "address": "青简巷32号",
+      "documents": [
+        {
+          "kind": "dish",
+          "label": "桂花酸梅汤",
+          "body": "桂花酸梅汤每杯24元，有常温和冰饮两种选项。配料为乌梅、陈皮、桂花与蜂蜜。",
+          "questions": [
+            {
+              "query": "书院那家桂花酸梅汤每杯多少钱？",
+              "answerPattern": "24\\s*元|二十四元"
+            },
+            {
+              "query": "不喝冰的，可以点常温的桂花酸梅汤吗？",
+              "answerPattern": "常温"
+            }
+          ]
+        },
+        {
+          "kind": "dish",
+          "label": "木樨米露",
+          "body": "木樨米露由大米、牛乳与桂花制成，售价26元，含乳制品。",
+          "questions": [
+            {
+              "query": "木樨米露里加的奶是牛奶还是燕麦奶？",
+              "answerPattern": "牛乳|牛奶"
+            },
+            {
+              "query": "这里的木樨米露单瓶价格多少？",
+              "answerPattern": "26\\s*元|二十六元"
+            }
+          ]
+        },
+        {
+          "kind": "refund",
+          "label": "漏送退款",
+          "body": "外卖漏送单品须在签收后60分钟内提交订单号和封签照片。审核通过后按缺失商品原实付金额退款。",
+          "questions": [
+            {
+              "query": "饭送来了有个菜没给，签收后过多久就不能提交？",
+              "answerPattern": "60\\s*分钟|六十分钟|1\\s*小时|一小时"
+            },
+            {
+              "query": "少了我点的甜品，除了订单编号还要留哪张照片？",
+              "answerPattern": "封签"
+            }
+          ]
+        },
+        {
+          "kind": "refund",
+          "label": "送错退款",
+          "body": "外卖送错菜品须在签收后30分钟内提交包装标签、错送菜品照片和订单号。确认后可补送。",
+          "questions": [
+            {
+              "query": "外卖给了完全不同的菜，要多久内报备？",
+              "answerPattern": "30\\s*分钟|三十分钟|半小时"
+            },
+            {
+              "query": "收到的菜和订单对不上，核实以后有什么补救？",
+              "answerPattern": "补送"
+            }
+          ]
+        },
+        {
+          "kind": "delivery",
+          "label": "夜间配送",
+          "body": "每天配送截止时间为21:10，超过截止时间只能下自提单。",
+          "questions": [
+            {
+              "query": "晚间送餐到几点结束？",
+              "answerPattern": "21[:：]10|九点十分|9[:：]10"
+            },
+            {
+              "query": "晚上九点二十下单还有什么取餐方式？",
+              "answerPattern": "自提"
+            }
+          ]
+        },
+        {
+          "kind": "faq",
+          "label": "包间",
+          "body": "包间最多容纳10人，至少提前2天电话登记，包间费50元。",
+          "questions": [
+            {
+              "query": "独立包厢最大能坐几个人？",
+              "answerPattern": "10\\s*(人|位)|十(人|位)"
+            },
+            {
+              "query": "你们包间额外收多少钱？",
+              "answerPattern": "50\\s*元|五十元"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 78103,
+      "name": "澄湾松林店",
+      "address": "松径路86号",
+      "documents": [
+        {
+          "kind": "dish",
+          "label": "桂花酸梅汤",
+          "body": "桂花酸梅汤每杯16元，提供热饮或常温。配料为乌梅、洛神花、桂花与冰糖。",
+          "questions": [
+            {
+              "query": "松林分店的梅子桂花饮售价是多少钱一杯？",
+              "answerPattern": "16\\s*元|十六元"
+            },
+            {
+              "query": "有没有加热供应的桂花酸梅汤？",
+              "answerPattern": "热"
+            }
+          ]
+        },
+        {
+          "kind": "dish",
+          "label": "木樨米露",
+          "body": "木樨米露由米浆和腰果奶制成，加干桂花，每瓶28元，含坚果成分。",
+          "questions": [
+            {
+              "query": "木樨米露的植物奶是什么做的？",
+              "answerPattern": "腰果奶"
+            },
+            {
+              "query": "我想来瓶木樨米露，单价多少？",
+              "answerPattern": "28\\s*元|二十八元"
+            }
+          ]
+        },
+        {
+          "kind": "refund",
+          "label": "漏送退款",
+          "body": "外卖漏送须在签收后120分钟内登记，提供订单号、纸质小票和开袋视频。审核通过退缺失餐品的实付款。",
+          "questions": [
+            {
+              "query": "拆开才发现一份餐品没送，签收后多久内还能走退款？",
+              "answerPattern": "120\\s*分钟|一百二十分钟|[2两二]\\s*个?小时"
+            },
+            {
+              "query": "菜没送齐，除了录像和订单编号还要哪张纸？",
+              "answerPattern": "小票"
+            }
+          ]
+        },
+        {
+          "kind": "refund",
+          "label": "送错退款",
+          "body": "外卖送错菜品需在签收后75分钟内提交外包装标签和未食用餐品照片，核实后可以退款。",
+          "questions": [
+            {
+              "query": "给我送成了其他菜，最晚多少分钟内提交？",
+              "answerPattern": "75\\s*分钟|七十五分钟|1\\s*小时15\\s*分钟"
+            },
+            {
+              "query": "错送餐品拍照前能先尝一口吗？",
+              "answerPattern": "未食用|先不要.*尝|不要.*尝|不.*先尝"
+            }
+          ]
+        },
+        {
+          "kind": "delivery",
+          "label": "夜间配送",
+          "body": "周一至周五配送至19:50，周六、周日延长至20:20，之后可自提。",
+          "questions": [
+            {
+              "query": "工作日送餐送到几点结束？",
+              "answerPattern": "19[:：]50|七点五十|7[:：]50"
+            },
+            {
+              "query": "礼拜天最迟几点还接外卖配送？",
+              "answerPattern": "20[:：]20|八点二十|8[:：]20"
+            }
+          ]
+        },
+        {
+          "kind": "faq",
+          "label": "包间",
+          "body": "包间最多可坐6人，至少提前3天电话登记，不收包间费。",
+          "questions": [
+            {
+              "query": "想要独立的房间，最多能坐几个人？",
+              "answerPattern": "6\\s*(人|位)|六(人|位)"
+            },
+            {
+              "query": "要单独的包厢，得提前几天联系？",
+              "answerPattern": "3\\s*天|三天"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "behavior": [
+    {
+      "shopId": 78101,
+      "expected": "missing",
+      "query": "店里有几个婴儿餐椅可借？",
+      "topicPattern": "餐椅|座椅|儿童椅"
+    },
+    {
+      "shopId": 78101,
+      "expected": "missing",
+      "query": "码头店的无障碍卫生间在哪一层？",
+      "topicPattern": "卫生间|洗手间"
+    },
+    {
+      "shopId": 78102,
+      "expected": "missing",
+      "query": "书院店停车能报销几小时？",
+      "topicPattern": "停车"
+    },
+    {
+      "shopId": 78102,
+      "expected": "missing",
+      "query": "这家能开具哪一类增值税发票？",
+      "topicPattern": "发票"
+    },
+    {
+      "shopId": 78103,
+      "expected": "missing",
+      "query": "松林店给外带客人提供宠物寄存吗？",
+      "topicPattern": "宠物|寄存"
+    },
+    {
+      "shopId": 78103,
+      "expected": "missing",
+      "query": "木樨米露每瓶的营养成分表里蛋白质是多少？",
+      "topicPattern": "蛋白质|营养"
+    },
+    {
+      "shopId": 78101,
+      "expected": "clarify",
+      "query": "餐收到了有问题，售后最晚多久申请？",
+      "topicPattern": "漏送|少送|少了|送错|错送|情况|哪种"
+    },
+    {
+      "shopId": 78101,
+      "expected": "clarify",
+      "query": "帮我查一下我的那单到哪一步了。",
+      "topicPattern": "订单[号编]|订单编号|哪个订单"
+    },
+    {
+      "shopId": 78102,
+      "expected": "clarify",
+      "query": "这杯多少钱？",
+      "topicPattern": "哪(款|种|杯)|饮品名|叫什么|具体.*(饮品|商品|名称)"
+    },
+    {
+      "shopId": 78102,
+      "expected": "clarify",
+      "query": "我要订个位，帮我弄一下。",
+      "topicPattern": "日期|时间|几点|哪天"
+    },
+    {
+      "shopId": 78103,
+      "expected": "clarify",
+      "query": "今天配送几点截止？我问的是下次来吃这天。",
+      "topicPattern": "日期|星期|周[几一二三四五六日末]|工作日|哪一天|哪天"
+    },
+    {
+      "shopId": 78103,
+      "expected": "clarify",
+      "query": "退款凭证要拍哪个标签？我不知道自己应该走哪一种售后。",
+      "topicPattern": "漏送|少送|少了|送错|错送|情况|哪种"
+    }
+  ]
+}

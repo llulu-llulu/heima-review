@@ -122,10 +122,11 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     }
 
     private void isBlogLiked(Blog blog) {
-        Long userId = UserHolder.getUser().getId();
-        if (userId == null) {
+        UserDTO user = UserHolder.getUser();
+        if (user == null || user.getId() == null) {
             return;
         }
+        Long userId = user.getId();
         String key = BLOG_LIKED_KEY + blog.getId();
         Boolean isMember = stringRedisTemplate.opsForZSet().score(key, userId.toString()) != null;
         blog.setIsLike(BooleanUtil.isTrue(isMember));
@@ -160,11 +161,13 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
             Boolean updateResult = update().setSql("liked = liked + 1").eq("id", id).update();
             if (updateResult) {
                 stringRedisTemplate.opsForZSet().add(key, userId.toString(), System.currentTimeMillis());
+                blog.setLiked(blog.getLiked() + 1);
             }
         } else {
             Boolean updateResult = update().setSql("liked = liked - 1").eq("id", id).update();
             if (updateResult) {
                 stringRedisTemplate.opsForZSet().remove(key, userId.toString());
+                blog.setLiked(blog.getLiked() - 1);
             }
         }
 

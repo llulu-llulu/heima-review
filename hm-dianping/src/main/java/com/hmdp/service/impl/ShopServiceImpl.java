@@ -1,7 +1,5 @@
 package com.hmdp.service.impl;
 
-import cn.hutool.core.util.BooleanUtil;
-import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -29,8 +27,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -45,19 +41,33 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
     @Resource
     private CacheClient cacheClient;
 
+    @Resource
+    private com.hmdp.dining.ShopCacheLayers layers;
+
+    @Override
+    @Transactional
+    public boolean save(Shop shop) {
+        boolean saved = super.save(shop);
+        if (saved) {
+            layers.registering(shop.getId());
+            layers.changed(shop.getId());
+        }
+        return saved;
+    }
+
     private static final double GEO_QUERY_RADIUS_KILOMETERS = 5;
 
     @Override
     public Result queryById(Long id) {
         // 使用逻辑过期方案查询店铺缓存，避免热点 key 在过期瞬间被大量请求击穿。
-        Shop shop = cacheClient.queryWithLogicalExpire(
+        Shop shop = layers.get(id, key -> cacheClient.queryWithLogicalExpire(
                 CACHE_SHOP_KEY,
-                id,
+                key,
                 Shop.class,
                 this::getById,
                 CACHE_SHOP_TTL,
                 TimeUnit.SECONDS
-        );
+        ));
         if (shop == null) {
             return Result.fail("店铺不存在");
         }
@@ -107,7 +117,14 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
                 ));
 
         // MySQL 查询默认不保证 in 条件顺序，这里用 FIELD 保持 Redis GEO 的距离排序。
-        String idStr = ids.stream().map(String::valueOf).collect(Collectors.joining(","));
+        // 对 id 做安全校验，确保均为合法正整数
+        String idStr = ids.stream()
+                .filter(shopId -> shopId != null && shopId > 0)
+                .map(String::valueOf)
+                .collect(Collectors.joining(","));
+        if (idStr.isEmpty()) {
+            return Result.ok(Collections.emptyList());
+        }
         List<Shop> shops = query()
                 .in("id", ids)
                 .last("ORDER BY FIELD(id," + idStr + ")")
@@ -141,105 +158,6 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
         return Result.ok();
     }
 
-    private static final ExecutorService CACHE_REBUILDER_EXCUTER = Executors.newFixedThreadPool(10);
-
-    private Shop queryWithLogicalExpire(Long id) {
-        String key = CACHE_SHOP_KEY + id;
-        String shopJson = stringRedisTemplate.opsForValue().get(key);
-        if (StrUtil.isBlank(shopJson)) {
-            return null;
-        }
-
-        RedisData redisData = JSONUtil.toBean(shopJson, RedisData.class);
-        Shop shop = (Shop) redisData.getData();
-        LocalDateTime expireTime = redisData.getExpireTime();
-        if (expireTime.isAfter(LocalDateTime.now())) {
-            return shop;
-        }
-
-        String lockKey = LOCK_SHOP_KEY + id;
-        boolean isLock = tryLock(lockKey);
-        if (isLock) {
-            CACHE_REBUILDER_EXCUTER.submit(() -> {
-                try {
-                    this.saveShop2RedisCache(id, 20L);
-                } catch (Exception e) {
-                    throw new RuntimeException(e);
-                } finally {
-                    unlock(lockKey);
-                }
-            });
-            return shop;
-        }
-        return shop;
-    }
-
-    private Shop queryWithMutex(Long id) {
-        String key = CACHE_SHOP_KEY + id;
-        String shopJson = stringRedisTemplate.opsForValue().get(key);
-        if (StrUtil.isNotBlank(shopJson)) {
-            return JSONUtil.toBean(shopJson, Shop.class);
-        }
-
-        if (shopJson != null) {
-            return null;
-        }
-
-        String lockKey = LOCK_SHOP_KEY + id;
-        Shop shop = null;
-        try {
-            boolean isLock = tryLock(lockKey);
-            if (!isLock) {
-                Thread.sleep(50);
-                return queryWithMutex(id);
-            }
-
-            shop = getById(id);
-            if (shop == null) {
-                stringRedisTemplate.opsForValue().set(key, JSONUtil.toJsonStr(null), CACHE_NULL_TTL, TimeUnit.MINUTES);
-                return null;
-            }
-            stringRedisTemplate.opsForValue().set(key, JSONUtil.toJsonStr(shop), CACHE_SHOP_TTL, TimeUnit.MINUTES);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException(e);
-        } finally {
-            unlock(lockKey);
-        }
-
-        return shop;
-    }
-
-    private Shop queryWithPassThrough(Long id) {
-        String key = CACHE_SHOP_KEY + id;
-        String shopJson = stringRedisTemplate.opsForValue().get(key);
-        if (StrUtil.isNotEmpty(shopJson)) {
-            return JSONUtil.toBean(shopJson, Shop.class);
-        }
-
-        if (shopJson != null) {
-            return null;
-        }
-
-        Shop shop = getById(id);
-        if (shop == null) {
-            stringRedisTemplate.opsForValue().set(key, JSONUtil.toJsonStr(null), CACHE_NULL_TTL, TimeUnit.MINUTES);
-            return null;
-        }
-
-        stringRedisTemplate.opsForValue().set(key, JSONUtil.toJsonStr(shop), CACHE_SHOP_TTL, TimeUnit.MINUTES);
-        return shop;
-    }
-
-    private boolean tryLock(String key) {
-        Boolean lock = stringRedisTemplate.opsForValue().setIfAbsent(key, "1", LOCK_SHOP_TTL, TimeUnit.MINUTES);
-        return BooleanUtil.isTrue(lock);
-    }
-
-    private void unlock(String key) {
-        stringRedisTemplate.delete(key);
-    }
-
     public void saveShop2RedisCache(Long id, Long expireTimeSeconds) {
         Shop shop = getById(id);
         RedisData redisData = new RedisData();
@@ -256,8 +174,8 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
         if (id == null) {
             return Result.fail("店铺 id 不能为空");
         }
-        updateById(shop);
-        stringRedisTemplate.delete(CACHE_SHOP_KEY + shop.getId());
+        if (!updateById(shop)) return Result.fail("门店不存在");
+        layers.changed(id);
         return Result.ok();
     }
 }

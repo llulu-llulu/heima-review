@@ -53,13 +53,11 @@ public class UserController {
     }
 
     /**
-     * 登出功能
-     * @return 无
+     * 登出功能：删除 Redis 中的 token，清除 ThreadLocal 用户信息。
      */
     @PostMapping("/logout")
     public Result logout(){
-        // TODO 实现登出功能
-        return Result.fail("功能未完成");
+        return userService.logout();
     }
 
     @GetMapping("/me")

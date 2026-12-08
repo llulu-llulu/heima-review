@@ -1,0 +1,45 @@
+name: Dining retrieval evaluation
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/dining-orders-rag]
+    paths: ['scripts/bench/dining-gold.tsv','scripts/bench/rag.py','.github/workflows/dining-rag-eval.yml']
+permissions:
+  contents: read
+concurrency:
+  group: dining-rag-evaluation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  evaluation:
+    runs-on: ubuntu-latest
+    environment: ${{ vars.DINING_AI_ENVIRONMENT }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate available deployment environments when the model key is missing
+        if: ${{ env.HAS_MODEL_KEY != 'true' }}
+        env:
+          HAS_MODEL_KEY: ${{ (secrets.DASHSCOPE_API_KEY || secrets.DINING_AI_KEY || secrets.BAILIAN_API_KEY || secrets.ALIYUN_BAILIAN_API_KEY) != '' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments" --jq '{environment_names: [.environments[].name]}' || echo "Environment metadata is unavailable to this workflow."
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+      - run: mvn -q -f hm-dianping/pom.xml package
+      - run: python3 -m pip install aiohttp==3.11.18
+      - name: Start evaluation stack
+        env:
+          DASHSCOPE_API_KEY: ${{ secrets.DASHSCOPE_API_KEY || secrets.DINING_AI_KEY || secrets.BAILIAN_API_KEY || secrets.ALIYUN_BAILIAN_API_KEY }}
+        run: |
+          if [ -n "$DASHSCOPE_API_KEY" ]; then export BENCH_INDEX=true; else export BENCH_INDEX=false; fi
+          echo "BENCH_LIVE=$BENCH_INDEX" >> "$GITHUB_ENV"
+          docker compose -f docker-compose.yml -f scripts/bench/compose.yml up -d --build --wait --wait-timeout 240
+      - run: python3 scripts/bench/rag.py --cache-sweep
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dining-retrieval-results
+          path: bench-results/

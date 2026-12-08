@@ -15,16 +15,21 @@ import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.redis.connection.stream.*;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.PostConstruct;
+import javax.annotation.PreDestroy;
 import javax.annotation.Resource;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -36,19 +41,23 @@ import static com.hmdp.utils.RedisConstants.SECKILL_STOCK_KEY;
 @Service
 public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, VoucherOrder> implements IVoucherOrderService {
 
-    // 主队列保存待处理订单；processing 队列保存已取出但还未确认完成的订单。
-    private static final String ORDER_QUEUE = "queue:order";
-    private static final String PROCESSING_QUEUE = "queue:order:processing";
+    // Redis Stream 配置
+    private static final String ORDER_STREAM = "stream:order";
+    private static final String ORDER_GROUP = "order-group";
+    private static final String CONSUMER_NAME = "consumer-1";
+    private static final int POLL_TIMEOUT_MS = 200;
+    private static final int BATCH_SIZE = 10;
+
     private static final DefaultRedisScript<Long> SECKILL_SCRIPT;
     private static final DefaultRedisScript<Long> RESTORE_STOCK_SCRIPT;
-    private static final ExecutorService SECKILL_ORDER_EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final int CONSUMER_COUNT = 16;
+    private static final ExecutorService SECKILL_ORDER_EXECUTOR = Executors.newFixedThreadPool(CONSUMER_COUNT);
 
     static {
         SECKILL_SCRIPT = new DefaultRedisScript<>();
         SECKILL_SCRIPT.setLocation(new ClassPathResource("seckill.lua"));
         SECKILL_SCRIPT.setResultType(Long.class);
 
-        // 数据库落单失败时回滚 Redis 状态：只有成功移除用户下单标记时才补回库存，保证幂等。
         RESTORE_STOCK_SCRIPT = new DefaultRedisScript<>();
         RESTORE_STOCK_SCRIPT.setScriptText(
                 "local stockKey = ARGV[1]\n" +
@@ -78,9 +87,43 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
     @Resource
     private IVoucherOrderService proxy;
 
+    private volatile boolean running = true;
+
     @PostConstruct
     private void init() {
-        SECKILL_ORDER_EXECUTOR.submit(new VoucherOrderHandler());
+        ensureStreamGroup();
+        for (int i = 0; i < CONSUMER_COUNT; i++) {
+            SECKILL_ORDER_EXECUTOR.submit(new VoucherOrderHandler());
+        }
+        log.info("Started {} Stream consumers", CONSUMER_COUNT);
+    }
+
+    @PreDestroy
+    private void shutdown() {
+        running = false;
+        SECKILL_ORDER_EXECUTOR.shutdownNow();
+        log.info("秒杀订单消费线程已停止");
+    }
+
+    /**
+     * 确保 Stream 和消费者组存在
+     */
+    private void ensureStreamGroup() {
+        try {
+            // 尝试创建消费者组，如果 Stream 不存在会先创建 Stream
+            // 先添加一条初始化消息确保 Stream 存在
+            stringRedisTemplate.opsForStream().add(ORDER_STREAM, Map.of("_init", "1"));
+            // 创建消费者组
+            try {
+                stringRedisTemplate.opsForStream().createGroup(ORDER_STREAM, ReadOffset.from("0"), ORDER_GROUP);
+                log.info("创建消费者组: stream={}, group={}", ORDER_STREAM, ORDER_GROUP);
+            } catch (Exception e) {
+                // 消费者组已存在
+                log.info("消费者组已存在: {}", e.getMessage());
+            }
+        } catch (Exception e) {
+            log.warn("Stream 初始化失败: {}", e.getMessage());
+        }
     }
 
     @Override
@@ -122,47 +165,82 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
     private class VoucherOrderHandler implements Runnable {
         @Override
         public void run() {
-            recoverProcessingQueue();
-            while (true) {
-                String message = null;
+            // 启动时先认领 pending 列表中未确认的消息
+            recoverPendingMessages();
+            while (running) {
                 try {
-                    // BRPOPLPUSH 原子地把订单从主队列移入 processing 队列，避免消费线程宕机造成消息丢失。
-                    message = stringRedisTemplate.opsForList()
-                            .rightPopAndLeftPush(ORDER_QUEUE, PROCESSING_QUEUE, Duration.ofSeconds(2));
-                    if (message == null) {
+                    // 从消费者组批量读取消息
+                    List<MapRecord<String, Object, Object>> records = stringRedisTemplate.opsForStream().read(
+                            Consumer.from(ORDER_GROUP, CONSUMER_NAME),
+                            StreamReadOptions.empty().count(BATCH_SIZE).block(Duration.ofMillis(POLL_TIMEOUT_MS)),
+                            StreamOffset.create(ORDER_STREAM, ReadOffset.lastConsumed())
+                    );
+                    if (records == null || records.isEmpty()) {
                         continue;
                     }
-                    VoucherOrder voucherOrder = JSONUtil.toBean(message, VoucherOrder.class);
-                    handleVoucherOrder(voucherOrder);
-                    acknowledge(message);
+                    for (MapRecord<String, Object, Object> record : records) {
+                        processRecord(record);
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    log.info("秒杀订单消费线程被中断");
+                    break;
                 } catch (Exception e) {
-                    log.error("处理 Redis List 秒杀订单异常，message={}", message, e);
-                    sleep(50);
+                    // 检测 NOGROUP 错误并重建消费者组
+                    if (e.getMessage() != null && e.getMessage().contains("NOGROUP")) {
+                        log.warn("消费者组不存在，尝试重建...");
+                        ensureStreamGroup();
+                        sleep(100);
+                    } else {
+                        log.error("处理 Redis Stream 秒杀订单异常", e);
+                        sleep(50);
+                    }
                 }
             }
         }
     }
 
-    private void recoverProcessingQueue() {
-        while (true) {
-            // 应用重启时把未确认完成的订单搬回主队列，后续消费线程会重新处理。
-            String message = stringRedisTemplate.opsForList().rightPopAndLeftPush(PROCESSING_QUEUE, ORDER_QUEUE);
-            if (message == null) {
-                return;
+    /**
+     * 认领 pending 列表中未确认的消息
+     */
+    private void recoverPendingMessages() {
+        try {
+            // 读取 pending 列表中的消息（从 ID 0 开始，属于当前消费者）
+            List<MapRecord<String, Object, Object>> pendingRecords = stringRedisTemplate.opsForStream().read(
+                    Consumer.from(ORDER_GROUP, CONSUMER_NAME),
+                    StreamReadOptions.empty().count(100),
+                    StreamOffset.create(ORDER_STREAM, ReadOffset.from("0"))
+            );
+            if (pendingRecords != null && !pendingRecords.isEmpty()) {
+                log.info("发现 {} 条 pending 消息，开始恢复", pendingRecords.size());
+                for (MapRecord<String, Object, Object> record : pendingRecords) {
+                    processRecord(record);
+                }
+                log.info("Pending 消息恢复完成");
+            } else {
+                log.info("无 pending 消息需要恢复");
             }
+        } catch (Exception e) {
+            log.warn("恢复 pending 消息失败（Stream 可能不存在）: {}", e.getMessage());
         }
     }
 
-    private void acknowledge(String message) {
-        // 只有数据库订单创建成功后才从 processing 队列删除，形成手动 ack。
-        stringRedisTemplate.opsForList().remove(PROCESSING_QUEUE, 1, message);
-    }
-
-    private void sleep(long millis) {
+    private void processRecord(MapRecord<String, Object, Object> record) throws InterruptedException {
+        String message = null;
         try {
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            Map<Object, Object> value = record.getValue();
+            if ("1".equals(value.get("_init"))) {
+                stringRedisTemplate.opsForStream().acknowledge(ORDER_STREAM, ORDER_GROUP, record.getId());
+                return;
+            }
+            message = JSONUtil.toJsonStr(value);
+            VoucherOrder voucherOrder = JSONUtil.toBean(message, VoucherOrder.class);
+            handleVoucherOrder(voucherOrder);
+            // 处理成功，ACK
+            stringRedisTemplate.opsForStream().acknowledge(ORDER_STREAM, ORDER_GROUP, record.getId());
+        } catch (Exception e) {
+            log.error("处理 Stream 订单消息失败，message={}, id={}", message, record.getId(), e);
+            sleep(50);
         }
     }
 
@@ -196,6 +274,14 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         );
     }
 
+    private void sleep(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     @Override
     @Transactional
     public Result createVoucherOrder(Long voucherId) {
@@ -218,16 +304,23 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
             return Result.ok(voucherOrder.getId());
         }
 
+        try {
+            save(voucherOrder);
+        } catch (DuplicateKeyException e) {
+            VoucherOrder original = getById(voucherOrder.getId());
+            if (original != null && userId.equals(original.getUserId()) && voucherId.equals(original.getVoucherId()))
+                return Result.ok(original.getId());
+            throw e;
+        }
         boolean success = seckillVoucherService.update()
                 .setSql("stock = stock - 1")
                 .eq("voucher_id", voucherId)
                 .gt("stock", 0)
                 .update();
         if (!success) {
+            org.springframework.transaction.interceptor.TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
             return Result.fail("库存不足");
         }
-
-        save(voucherOrder);
         return Result.ok(voucherOrder.getId());
     }
 }

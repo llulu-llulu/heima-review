@@ -1,0 +1,39 @@
+name: Dining functional checks
+on:
+  push:
+    branches: [feature/dining-orders-rag]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+      - run: mvn -B -f hm-dianping/pom.xml verify
+      - run: docker compose config --quiet
+      - run: node --check nginx/dining.js
+      - name: Start disposable dining services
+        run: docker compose -f docker-compose.yml -f scripts/dining-ci.compose.yml up --build --wait --wait-timeout 240 -d
+      - name: Exercise authenticated dining and support APIs
+        run: python3 scripts/dining-smoke.py
+      - name: Show service states on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=80 broker broker-storage mysql
+          broker_id=$(docker compose ps -aq broker)
+          if [ -n "$broker_id" ]; then
+            docker cp "$broker_id:/home/rocketmq/logs/rocketmqlogs/broker.log" "$RUNNER_TEMP/dining-broker.log" && tail -60 "$RUNNER_TEMP/dining-broker.log" || true
+          fi
+          docker compose logs app | grep -E 'Exception|ERROR|Caused by:' | tail -50 || true
+          docker compose exec -T broker sh mqadmin consumerProgress -n namesrv:9876 -g dining-fulfillment || true
+          docker compose logs app | grep -Ei 'rebalance|MQClient|pull request|allocate|consume request|NoSuchMethod|NoClassDef|OrderlyService|Unhandled|Handled dining' | tail -120 || true
+          docker compose exec -T app sh -c 'for f in /root/logs/rocketmqlogs/*client*.log; do [ -f "$f" ] && tail -80 "$f"; done' || true
+          docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" -e "SELECT id,status FROM dining_order; SELECT id,order_id,kind,attempts FROM dining_event"' || true

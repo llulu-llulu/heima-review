@@ -1,0 +1,104 @@
+{
+  "shops": [
+    {
+      "id": 78401,
+      "name": "青栖北门店",
+      "address": "桂叶街11号",
+      "documents": [
+        {
+          "kind": "refund",
+          "label": "漏送退款",
+          "body": "签收后 70 分钟内提交原始订单号和开袋视频。已收到菜品的金额不在补偿范围内。",
+          "questions": [
+            {
+              "query": "收到袋子后发现一盒饭漏掉了，走售后要留监控录像还是拆开袋子的那段视频？",
+              "answerPattern": "开袋视频"
+            }
+          ]
+        },
+        {
+          "kind": "refund",
+          "label": "送错退款",
+          "body": "送错菜品须在 25 分钟内提交错送菜品与外包装标签照片。可以拆袋拍照，菜品应保持未食用。",
+          "questions": [
+            {
+              "query": "点的是青菜却给了肉，拆开外卖袋拍照还能申请吗？",
+              "answerPattern": "可以拆袋"
+            }
+          ]
+        },
+        {
+          "kind": "delivery",
+          "label": "夜间配送",
+          "body": "周一至周五配送至 19:35，周六及周日配送至 20:05。超过时限可以自提。",
+          "questions": [
+            {
+              "query": "礼拜六送到家最晚到什么时间？",
+              "answerPattern": "20[:：]05"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 78402,
+      "name": "青栖南门店",
+      "address": "雪竹街28号",
+      "documents": [
+        {
+          "kind": "refund",
+          "label": "漏送退款",
+          "body": "签收后 110 分钟内提交纸质小票和餐品合照。审核通过按漏送单品的实付款退回。",
+          "questions": [
+            {
+              "query": "外卖只收到主食，漏送的汤需要拍开袋视频还是提供纸质小票？",
+              "answerPattern": "纸质小票"
+            }
+          ]
+        },
+        {
+          "kind": "refund",
+          "label": "送错退款",
+          "body": "外卖送错菜品在签收后 40 分钟内登记。只需外包装标签和错送餐品照片。",
+          "questions": [
+            {
+              "query": "外卖给了别的菜，收到后多长时间内登记？",
+              "answerPattern": "40\\s*分钟"
+            }
+          ]
+        },
+        {
+          "kind": "faq",
+          "label": "包间",
+          "body": "包间收费 35 元，至少提前一天登记，最多坐 7 人。",
+          "questions": [
+            {
+              "query": "南门那边的包厢另外收费多少？",
+              "answerPattern": "35\\s*元"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "behavior": [
+    {
+      "shopId": 78401,
+      "expected": "clarify",
+      "query": "下次来你们店时想吃饭，外送配送几点结束？",
+      "topicPattern": "哪一天|哪天|日期|星期"
+    },
+    {
+      "shopId": 78402,
+      "expected": "clarify",
+      "query": "外卖到手后有点问题，售后究竟有多少分钟？",
+      "topicPattern": "漏送|送错"
+    },
+    {
+      "shopId": 78402,
+      "expected": "missing",
+      "query": "店里有没有提供便携手机充电宝，租一小时多少钱？",
+      "topicPattern": "充电宝"
+    }
+  ]
+}

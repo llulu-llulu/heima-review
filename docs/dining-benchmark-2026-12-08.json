@@ -1,0 +1,1188 @@
+{
+  "date": "2026-12-08",
+  "trade": {
+    "before": {
+      "commit": "c62aabab6d004c0e64a56ef7d59e9e7f588b6fe8",
+      "run": 47979472409,
+      "records": [
+        {
+          "name": "environment",
+          "cpu_count": 4,
+          "kernel": "7.0.0-1020-azure",
+          "transport_order": [
+            "rocketmq",
+            "sync",
+            "sync",
+            "rocketmq"
+          ]
+        },
+        {
+          "name": "cache-cold",
+          "l2": 0,
+          "requests": 16,
+          "db": 16,
+          "l1": 0,
+          "hit_rate": 0,
+          "api_p95_ms": 23.93
+        },
+        {
+          "name": "cache-mixed",
+          "l2": 16,
+          "requests": 1000,
+          "db": 88,
+          "l1": 896,
+          "hit_rate": 0.912,
+          "api_p95_ms": 3.23
+        },
+        {
+          "name": "cache-replayed",
+          "l2": 0,
+          "requests": 1000,
+          "db": 0,
+          "l1": 1000,
+          "hit_rate": 1,
+          "api_p95_ms": 1.94
+        },
+        {
+          "name": "t1-rocketmq-warm",
+          "n": 80,
+          "parallel": 16,
+          "http_ok": 80,
+          "distinct_ids": 80,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 80
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 340.71,
+          "window_s": 0.777,
+          "balances": [
+            {
+              "sku": 610000,
+              "initial": 100,
+              "remaining": 20,
+              "used": 80,
+              "held": 0
+            },
+            {
+              "sku": 610001,
+              "initial": 200,
+              "remaining": 40,
+              "used": 160,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t1-rocketmq-p95",
+          "n": 500,
+          "parallel": 64,
+          "http_ok": 500,
+          "distinct_ids": 500,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 500
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 586.49,
+          "window_s": 2.291,
+          "balances": [
+            {
+              "sku": 610010,
+              "initial": 700,
+              "remaining": 200,
+              "used": 500,
+              "held": 0
+            },
+            {
+              "sku": 610011,
+              "initial": 1400,
+              "remaining": 400,
+              "used": 1000,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t1-rocketmq-payable",
+          "n": 40,
+          "parallel": 20,
+          "http_ok": 40,
+          "distinct_ids": 40,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 40
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 55.54,
+          "window_s": 1.187,
+          "balances": [
+            {
+              "sku": 610020,
+              "initial": 60,
+              "remaining": 20,
+              "used": 40,
+              "held": 0
+            },
+            {
+              "sku": 610021,
+              "initial": 120,
+              "remaining": 40,
+              "used": 80,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true,
+          "payable_observed_p95_ms": 716.38
+        },
+        {
+          "name": "t1-rocketmq-scarce500",
+          "n": 500,
+          "parallel": 500,
+          "http_ok": 500,
+          "distinct_ids": 500,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 99,
+            "REJECTED": 401
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 1462.12,
+          "window_s": 1.656,
+          "balances": [
+            {
+              "sku": 610030,
+              "initial": 100,
+              "remaining": 1,
+              "used": 99,
+              "held": 0
+            },
+            {
+              "sku": 610031,
+              "initial": 200,
+              "remaining": 2,
+              "used": 198,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t2-sync-warm",
+          "n": 80,
+          "parallel": 16,
+          "http_ok": 80,
+          "distinct_ids": 80,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 53,
+            "REJECTED": 27
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 464.84,
+          "window_s": 1.056,
+          "balances": [
+            {
+              "sku": 610100,
+              "initial": 100,
+              "remaining": 47,
+              "used": 53,
+              "held": 0
+            },
+            {
+              "sku": 610101,
+              "initial": 200,
+              "remaining": 94,
+              "used": 106,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t2-sync-p95",
+          "n": 500,
+          "parallel": 64,
+          "http_ok": 500,
+          "distinct_ids": 500,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 356,
+            "REJECTED": 144
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 716.35,
+          "window_s": 2.734,
+          "balances": [
+            {
+              "sku": 610110,
+              "initial": 700,
+              "remaining": 344,
+              "used": 356,
+              "held": 0
+            },
+            {
+              "sku": 610111,
+              "initial": 1400,
+              "remaining": 688,
+              "used": 712,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t2-sync-payable",
+          "n": 40,
+          "parallel": 20,
+          "http_ok": 33,
+          "distinct_ids": 33,
+          "errors": {
+            "ValueError:order did not become payable": 7
+          },
+          "states": {
+            "PENDING_PAYMENT": 33,
+            "REJECTED": 7
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 128.36,
+          "window_s": 0.186,
+          "balances": [
+            {
+              "sku": 610120,
+              "initial": 60,
+              "remaining": 27,
+              "used": 33,
+              "held": 0
+            },
+            {
+              "sku": 610121,
+              "initial": 120,
+              "remaining": 54,
+              "used": 66,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true,
+          "payable_observed_p95_ms": 128.36
+        },
+        {
+          "name": "t3-sync-warm",
+          "n": 80,
+          "parallel": 16,
+          "http_ok": 80,
+          "distinct_ids": 80,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 52,
+            "REJECTED": 28
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 396.1,
+          "window_s": 1,
+          "balances": [
+            {
+              "sku": 610200,
+              "initial": 100,
+              "remaining": 48,
+              "used": 52,
+              "held": 0
+            },
+            {
+              "sku": 610201,
+              "initial": 200,
+              "remaining": 96,
+              "used": 104,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t3-sync-p95",
+          "n": 500,
+          "parallel": 64,
+          "http_ok": 500,
+          "distinct_ids": 500,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 359,
+            "REJECTED": 141
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 715.11,
+          "window_s": 2.681,
+          "balances": [
+            {
+              "sku": 610210,
+              "initial": 700,
+              "remaining": 341,
+              "used": 359,
+              "held": 0
+            },
+            {
+              "sku": 610211,
+              "initial": 1400,
+              "remaining": 682,
+              "used": 718,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t3-sync-payable",
+          "n": 40,
+          "parallel": 20,
+          "http_ok": 35,
+          "distinct_ids": 35,
+          "errors": {
+            "ValueError:order did not become payable": 5
+          },
+          "states": {
+            "PENDING_PAYMENT": 35,
+            "REJECTED": 5
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 131.55,
+          "window_s": 0.145,
+          "balances": [
+            {
+              "sku": 610220,
+              "initial": 60,
+              "remaining": 25,
+              "used": 35,
+              "held": 0
+            },
+            {
+              "sku": 610221,
+              "initial": 120,
+              "remaining": 50,
+              "used": 70,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true,
+          "payable_observed_p95_ms": 131.56
+        },
+        {
+          "name": "t4-rocketmq-warm",
+          "n": 80,
+          "parallel": 16,
+          "http_ok": 80,
+          "distinct_ids": 80,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 80
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 363.76,
+          "window_s": 0.918,
+          "balances": [
+            {
+              "sku": 610300,
+              "initial": 100,
+              "remaining": 20,
+              "used": 80,
+              "held": 0
+            },
+            {
+              "sku": 610301,
+              "initial": 200,
+              "remaining": 40,
+              "used": 160,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t4-rocketmq-p95",
+          "n": 500,
+          "parallel": 64,
+          "http_ok": 500,
+          "distinct_ids": 500,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 500
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 554.08,
+          "window_s": 2.249,
+          "balances": [
+            {
+              "sku": 610310,
+              "initial": 700,
+              "remaining": 200,
+              "used": 500,
+              "held": 0
+            },
+            {
+              "sku": 610311,
+              "initial": 1400,
+              "remaining": 400,
+              "used": 1000,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t4-rocketmq-payable",
+          "n": 40,
+          "parallel": 20,
+          "http_ok": 40,
+          "distinct_ids": 40,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 40
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 56.91,
+          "window_s": 1.25,
+          "balances": [
+            {
+              "sku": 610320,
+              "initial": 60,
+              "remaining": 20,
+              "used": 40,
+              "held": 0
+            },
+            {
+              "sku": 610321,
+              "initial": 120,
+              "remaining": 40,
+              "used": 80,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true,
+          "payable_observed_p95_ms": 664.21
+        }
+      ]
+    },
+    "after": {
+      "commit": "fabe0dfc1f5bfab20d6eeb2c622315484bd9e680",
+      "run": 47980767317,
+      "records": [
+        {
+          "name": "environment",
+          "cpu_count": 4,
+          "kernel": "7.0.0-1020-azure",
+          "transport_order": [
+            "rocketmq",
+            "sync",
+            "sync",
+            "rocketmq"
+          ]
+        },
+        {
+          "name": "cache-cold",
+          "l2": 0,
+          "requests": 16,
+          "db": 16,
+          "l1": 0,
+          "hit_rate": 0,
+          "api_p95_ms": 25.69
+        },
+        {
+          "name": "cache-mixed",
+          "l2": 16,
+          "requests": 1000,
+          "db": 88,
+          "l1": 896,
+          "hit_rate": 0.912,
+          "api_p95_ms": 3.76
+        },
+        {
+          "name": "cache-replayed",
+          "l2": 0,
+          "requests": 1000,
+          "db": 0,
+          "l1": 1000,
+          "hit_rate": 1,
+          "api_p95_ms": 1.95
+        },
+        {
+          "name": "t1-rocketmq-warm",
+          "n": 80,
+          "parallel": 16,
+          "http_ok": 80,
+          "distinct_ids": 80,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 80
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 356.89,
+          "window_s": 0.878,
+          "balances": [
+            {
+              "sku": 610000,
+              "initial": 100,
+              "remaining": 20,
+              "used": 80,
+              "held": 0
+            },
+            {
+              "sku": 610001,
+              "initial": 200,
+              "remaining": 40,
+              "used": 160,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t1-rocketmq-p95",
+          "n": 500,
+          "parallel": 64,
+          "http_ok": 500,
+          "distinct_ids": 500,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 500
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 591.29,
+          "window_s": 2.306,
+          "balances": [
+            {
+              "sku": 610010,
+              "initial": 700,
+              "remaining": 200,
+              "used": 500,
+              "held": 0
+            },
+            {
+              "sku": 610011,
+              "initial": 1400,
+              "remaining": 400,
+              "used": 1000,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t1-rocketmq-payable",
+          "n": 40,
+          "parallel": 20,
+          "http_ok": 40,
+          "distinct_ids": 40,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 40
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 66.47,
+          "window_s": 1.114,
+          "balances": [
+            {
+              "sku": 610020,
+              "initial": 60,
+              "remaining": 20,
+              "used": 40,
+              "held": 0
+            },
+            {
+              "sku": 610021,
+              "initial": 120,
+              "remaining": 40,
+              "used": 80,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true,
+          "payable_observed_p95_ms": 718.36
+        },
+        {
+          "name": "t1-rocketmq-scarce500",
+          "n": 500,
+          "parallel": 500,
+          "http_ok": 500,
+          "distinct_ids": 500,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 100,
+            "REJECTED": 400
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 1946.24,
+          "window_s": 2.131,
+          "balances": [
+            {
+              "sku": 610030,
+              "initial": 100,
+              "remaining": 0,
+              "used": 100,
+              "held": 0
+            },
+            {
+              "sku": 610031,
+              "initial": 200,
+              "remaining": 0,
+              "used": 200,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t2-sync-warm",
+          "n": 80,
+          "parallel": 16,
+          "http_ok": 80,
+          "distinct_ids": 80,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 80
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 469.77,
+          "window_s": 1.188,
+          "balances": [
+            {
+              "sku": 610100,
+              "initial": 100,
+              "remaining": 20,
+              "used": 80,
+              "held": 0
+            },
+            {
+              "sku": 610101,
+              "initial": 200,
+              "remaining": 40,
+              "used": 160,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t2-sync-p95",
+          "n": 500,
+          "parallel": 64,
+          "http_ok": 500,
+          "distinct_ids": 500,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 500
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 994.49,
+          "window_s": 3.641,
+          "balances": [
+            {
+              "sku": 610110,
+              "initial": 700,
+              "remaining": 200,
+              "used": 500,
+              "held": 0
+            },
+            {
+              "sku": 610111,
+              "initial": 1400,
+              "remaining": 400,
+              "used": 1000,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t2-sync-payable",
+          "n": 40,
+          "parallel": 20,
+          "http_ok": 40,
+          "distinct_ids": 40,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 40
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 127.49,
+          "window_s": 0.166,
+          "balances": [
+            {
+              "sku": 610120,
+              "initial": 60,
+              "remaining": 20,
+              "used": 40,
+              "held": 0
+            },
+            {
+              "sku": 610121,
+              "initial": 120,
+              "remaining": 40,
+              "used": 80,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true,
+          "payable_observed_p95_ms": 127.49
+        },
+        {
+          "name": "t3-sync-warm",
+          "n": 80,
+          "parallel": 16,
+          "http_ok": 80,
+          "distinct_ids": 80,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 80
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 404.01,
+          "window_s": 1.029,
+          "balances": [
+            {
+              "sku": 610200,
+              "initial": 100,
+              "remaining": 20,
+              "used": 80,
+              "held": 0
+            },
+            {
+              "sku": 610201,
+              "initial": 200,
+              "remaining": 40,
+              "used": 160,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t3-sync-p95",
+          "n": 500,
+          "parallel": 64,
+          "http_ok": 500,
+          "distinct_ids": 500,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 500
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 816.21,
+          "window_s": 3.112,
+          "balances": [
+            {
+              "sku": 610210,
+              "initial": 700,
+              "remaining": 200,
+              "used": 500,
+              "held": 0
+            },
+            {
+              "sku": 610211,
+              "initial": 1400,
+              "remaining": 400,
+              "used": 1000,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t3-sync-payable",
+          "n": 40,
+          "parallel": 20,
+          "http_ok": 40,
+          "distinct_ids": 40,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 40
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 120.16,
+          "window_s": 0.191,
+          "balances": [
+            {
+              "sku": 610220,
+              "initial": 60,
+              "remaining": 20,
+              "used": 40,
+              "held": 0
+            },
+            {
+              "sku": 610221,
+              "initial": 120,
+              "remaining": 40,
+              "used": 80,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true,
+          "payable_observed_p95_ms": 120.16
+        },
+        {
+          "name": "t4-rocketmq-warm",
+          "n": 80,
+          "parallel": 16,
+          "http_ok": 80,
+          "distinct_ids": 80,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 80
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 339.63,
+          "window_s": 0.806,
+          "balances": [
+            {
+              "sku": 610300,
+              "initial": 100,
+              "remaining": 20,
+              "used": 80,
+              "held": 0
+            },
+            {
+              "sku": 610301,
+              "initial": 200,
+              "remaining": 40,
+              "used": 160,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t4-rocketmq-p95",
+          "n": 500,
+          "parallel": 64,
+          "http_ok": 500,
+          "distinct_ids": 500,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 500
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 579.18,
+          "window_s": 2.298,
+          "balances": [
+            {
+              "sku": 610310,
+              "initial": 700,
+              "remaining": 200,
+              "used": 500,
+              "held": 0
+            },
+            {
+              "sku": 610311,
+              "initial": 1400,
+              "remaining": 400,
+              "used": 1000,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true
+        },
+        {
+          "name": "t4-rocketmq-payable",
+          "n": 40,
+          "parallel": 20,
+          "http_ok": 40,
+          "distinct_ids": 40,
+          "errors": {},
+          "states": {
+            "PENDING_PAYMENT": 40
+          },
+          "events_remaining": 0,
+          "api_p95_ms": 59.86,
+          "window_s": 1.106,
+          "balances": [
+            {
+              "sku": 610320,
+              "initial": 60,
+              "remaining": 20,
+              "used": 40,
+              "held": 0
+            },
+            {
+              "sku": 610321,
+              "initial": 120,
+              "remaining": 40,
+              "used": 80,
+              "held": 0
+            }
+          ],
+          "oversold_units": 0,
+          "reconciled": true,
+          "payable_observed_p95_ms": 693.93
+        }
+      ]
+    }
+  },
+  "retrieval": [
+    {
+      "run": 47980008883,
+      "records": [
+        {
+          "name": "rag-bm25",
+          "questions": 200,
+          "valid": 200,
+          "recall5": 0.99,
+          "recall10": 0.995,
+          "mrr10": 0.95806,
+          "p95_ms": 17.97,
+          "strategy_seen": [
+            "bm25"
+          ]
+        },
+        {
+          "name": "bailian",
+          "status": "repository_secret_unavailable",
+          "cloud_requests": 0
+        }
+      ]
+    },
+    {
+      "run": 47981138089,
+      "records": [
+        {
+          "name": "rag-bm25",
+          "questions": 200,
+          "valid": 200,
+          "recall5": 0.99,
+          "recall10": 0.995,
+          "mrr10": 0.95806,
+          "p95_ms": 11.7,
+          "strategy_seen": [
+            "bm25"
+          ]
+        },
+        {
+          "name": "bailian",
+          "status": "repository_secret_unavailable",
+          "cloud_requests": 0
+        }
+      ]
+    },
+    {
+      "run": 47981534283,
+      "attempt": 2,
+      "job": 147196894585,
+      "artifact": 16132982989,
+      "commit": "5a9afcd2961dded09a74b7f70670e533c21c344a",
+      "records": [
+        {
+          "name": "rag-bm25",
+          "questions": 200,
+          "valid": 200,
+          "recall5": 0.99,
+          "recall10": 0.995,
+          "mrr10": 0.95806,
+          "p95_ms": 21.55,
+          "strategy_seen": [
+            "bm25"
+          ]
+        },
+        {
+          "name": "rag-dense",
+          "questions": 200,
+          "valid": 200,
+          "recall5": 0.995,
+          "recall10": 1,
+          "mrr10": 0.96333,
+          "p95_ms": 543.49,
+          "strategy_seen": [
+            "dense"
+          ]
+        },
+        {
+          "name": "rag-hybrid",
+          "questions": 200,
+          "valid": 200,
+          "recall5": 0.995,
+          "recall10": 1,
+          "mrr10": 0.98183,
+          "p95_ms": 551.03,
+          "strategy_seen": [
+            "bm25+dense+rrf"
+          ]
+        },
+        {
+          "name": "rag-rerank",
+          "questions": 200,
+          "valid": 200,
+          "recall5": 1,
+          "recall10": 1,
+          "mrr10": 1,
+          "p95_ms": 961.14,
+          "strategy_seen": [
+            "bm25+dense+rrf+rerank"
+          ]
+        },
+        {
+          "name": "bailian",
+          "status": "called",
+          "indexed_points": 40,
+          "examples": [
+            {
+              "question": "一张点餐单里重复扣款怎么处理，需要什么材料？",
+              "answer": "根据我们的政策，处理点餐单重复扣款需要提供以下材料：\n\n- 两个支付流水号\n- 同一订单编号\n\n门店会对账确认重复收款后，会退回多收的款项。\n\n如果您有具体的订单和支付信息，我可以帮您进一步查询订单状态。",
+              "references": [
+                "8329bb09-e825-385e-a14d-9205076ac01f",
+                "9058bc4b-92d0-3baa-a779-72c520709d6d",
+                "745b461c-1070-3031-a03c-59fe6feca88c",
+                "696805fc-3d2a-3143-bc61-be3843eb4a8f",
+                "efa230a2-1de8-3a5e-bc6b-b75f86fc3d2a"
+              ]
+            },
+            {
+              "question": "这家店的地址是什么？请用门店工具查一下。",
+              "answer": "本店地址是：测试地址。",
+              "references": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "run": 47984888223,
+      "job": 147202809395,
+      "commit": "add91ebc58fb978005a3858ef5eb6bfbcb1fac90",
+      "records": [
+        {
+          "name": "rag-bm25",
+          "questions": 200,
+          "valid": 200,
+          "recall5": 0.99,
+          "recall10": 0.995,
+          "mrr10": 0.95806,
+          "p95_ms": 10.59,
+          "strategy_seen": [
+            "bm25"
+          ],
+          "rerank_attempts": 0,
+          "unknown_attempts": 0,
+          "strategy_counts": {
+            "bm25": 200
+          }
+        },
+        {
+          "name": "rag-dense",
+          "questions": 200,
+          "valid": 200,
+          "recall5": 0.995,
+          "recall10": 1,
+          "mrr10": 0.96333,
+          "p95_ms": 512.19,
+          "strategy_seen": [
+            "dense"
+          ],
+          "rerank_attempts": 0,
+          "unknown_attempts": 0,
+          "strategy_counts": {
+            "dense": 200
+          }
+        },
+        {
+          "name": "rag-hybrid",
+          "questions": 200,
+          "valid": 200,
+          "recall5": 0.995,
+          "recall10": 1,
+          "mrr10": 0.98183,
+          "p95_ms": 510.27,
+          "strategy_seen": [
+            "bm25+dense+rrf"
+          ],
+          "rerank_attempts": 0,
+          "unknown_attempts": 0,
+          "strategy_counts": {
+            "bm25+dense+rrf": 200
+          }
+        },
+        {
+          "name": "rag-adaptive",
+          "questions": 200,
+          "valid": 200,
+          "recall5": 0.995,
+          "recall10": 1,
+          "mrr10": 0.99333,
+          "p95_ms": 788.65,
+          "strategy_seen": [
+            "bm25+dense+rrf+agreement",
+            "bm25+dense+rrf+rerank"
+          ],
+          "rerank_attempts": 23,
+          "unknown_attempts": 0,
+          "strategy_counts": {
+            "bm25+dense+rrf+agreement": 177,
+            "bm25+dense+rrf+rerank": 23
+          }
+        },
+        {
+          "name": "rag-rerank",
+          "questions": 200,
+          "valid": 200,
+          "recall5": 1,
+          "recall10": 1,
+          "mrr10": 1,
+          "p95_ms": 853.78,
+          "strategy_seen": [
+            "bm25+dense+rrf+rerank"
+          ],
+          "rerank_attempts": 200,
+          "unknown_attempts": 0,
+          "strategy_counts": {
+            "bm25+dense+rrf+rerank": 200
+          }
+        },
+        {
+          "name": "bailian",
+          "status": "called",
+          "indexed_points": 40,
+          "examples": [
+            {
+              "question": "一张点餐单里重复扣款怎么处理，需要什么材料？",
+              "answer": "根据政策，处理点餐单重复扣款需要提供以下材料：\n\n- 两个支付流水号  \n- 同一订单编号  \n\n门店会对账确认重复收款后，退回多收的款项。\n\n如果您已有相关凭证，我可以帮您进一步查询具体订单信息。",
+              "references": [
+                "8329bb09-e825-385e-a14d-9205076ac01f",
+                "9058bc4b-92d0-3baa-a779-72c520709d6d",
+                "745b461c-1070-3031-a03c-59fe6feca88c",
+                "696805fc-3d2a-3143-bc61-be3843eb4a8f",
+                "efa230a2-1de8-3a5e-bc6b-b75f86fc3d2a"
+              ]
+            },
+            {
+              "question": "这家店的地址是什么？请用门店工具查一下。",
+              "answer": "这家店的地址是：测试地址。",
+              "references": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
