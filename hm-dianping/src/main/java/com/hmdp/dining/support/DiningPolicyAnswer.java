@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 final class DiningPolicyAnswer {
-    private static final Pattern REFUND = Pattern.compile("售后|退款|退钱|退回|材料|凭证|申请|反馈|报备|登记|补救|哪张|照片|拍照|多久|最晚|时限|多长时间");
+    private static final Pattern REFUND = Pattern.compile("售后|退款|退钱|退回|材料|凭证|申请|反馈|报备|登记|补救|哪张|照片|拍照|录像|视频|小票|多久|最晚|时限|多长时间");
     private static final Pattern MISSING_ITEM = Pattern.compile("漏送|少送|缺餐|漏掉|没送齐|没有送齐|没给|没送|少了|只收到");
     private static final Pattern WRONG_ITEM = Pattern.compile("送错|错送|给了别的|是别的菜|给成|送成|点.{1,12}却给|完全不同|菜.{0,5}和订单对不上|拍照前");
     private static final Pattern DELIVERY = Pattern.compile("配送|送餐|送到家|送上门|送餐上门|自提|取餐方式");
