@@ -41,7 +41,7 @@ public class DiningKnowledge {
     Map<String,String> corpus(long shop) {
         Map<String,String> docs=new LinkedHashMap<>();
         for(Map<String,Object> sku:catalog.menu(shop))
-            add(docs,shop,"sku-"+sku.get("id"),sku.get("name")+"："+sku.get("description")+" 售价（分）"+sku.get("price_cents"));
+            add(docs,shop,"sku-"+sku.get("id"),menuText(sku));
         for(Map<String,Object> row:db.queryForList("SELECT id,kind,body FROM dining_knowledge WHERE shop_id=? ORDER BY id",shop))
             add(docs,shop,row.get("kind")+"-"+row.get("id"),row.get("body").toString());
         return docs;
@@ -54,6 +54,10 @@ public class DiningKnowledge {
 
     private String documentId(long shop, String source, String text) {
         return UUID.nameUUIDFromBytes((shop + "/" + source + "/" + text).getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    private String menuText(Map<String,Object> sku) {
+        return sku.get("name") + "：" + sku.get("description") + " 售价（分）" + sku.get("price_cents");
     }
 
     Optional<DiningPolicyAnswer.Reply> policyAnswer(long shop, String question) {
@@ -72,7 +76,17 @@ public class DiningKnowledge {
             if (evidence.put(label, Map.of("documentId", id, "text", text)) != null) ambiguous.add(label);
         }
         ambiguous.forEach(evidence::remove);
-        return DiningPolicyAnswer.from(question, evidence);
+        Optional<DiningPolicyAnswer.Reply> policy = DiningPolicyAnswer.from(question, evidence);
+        if (policy.isPresent() || !DiningPolicyAnswer.asksMenuPrice(question)) return policy;
+        List<Map<String,Object>> matches = catalog.menu(shop).stream()
+                .filter(sku -> question.contains(sku.get("name").toString()))
+                .limit(2).collect(Collectors.toList());
+        if (matches.size() != 1) return Optional.empty();
+        Map<String,Object> sku = matches.get(0);
+        String text = menuText(sku);
+        String id = documentId(shop, "sku-" + sku.get("id"), text);
+        return Optional.of(DiningPolicyAnswer.menuPrice(sku.get("name").toString(),
+                ((Number)sku.get("price_cents")).longValue(), Map.of("documentId", id, "text", text)));
     }
 
     @Scheduled(initialDelay=10000,fixedDelayString="${dining.index-interval-ms:600000}")
@@ -115,8 +129,12 @@ public class DiningKnowledge {
             try {
                 Map<String,Object> filter=Map.of("must",List.of(Map.of("has_id",docs.keySet())));
                 long stage = System.nanoTime();
-                JsonNode vector = model.embed(query);
-                timing.put("embedding", elapsedMs(stage));
+                JsonNode vector;
+                try {
+                    vector = budgeted ? model.embedBounded(query) : model.embed(query);
+                } finally {
+                    timing.put("embedding", elapsedMs(stage));
+                }
                 stage = System.nanoTime();
                 JsonNode points=qdrant.postForObject(collection+"/points/search",
                         Map.of("vector",vector,"limit",20,"filter",filter),JsonNode.class);
@@ -162,6 +180,7 @@ public class DiningKnowledge {
                     }
                 }
             } catch (RestClientException | IllegalStateException e) {
+                if (budgeted && "bm25".equals(method) && e instanceof ResourceAccessException) method += "+budget";
                 log.warn("Dining retrieval fallback: {}",e.getClass().getSimpleName());
             }
         }
