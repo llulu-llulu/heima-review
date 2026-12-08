@@ -12,11 +12,13 @@ import org.springframework.web.client.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @Service
 @Slf4j
 public class DiningKnowledge {
+    private static final long RERANK_WINDOW_MS = 700;
     private final DiningCatalog catalog;
     private final JdbcTemplate db;
     private final BailianGateway model;
@@ -98,9 +100,12 @@ public class DiningKnowledge {
     }
 
     public Map<String,Object> search(long shop,String query,String mode,int limit) {
-        if (!List.of("auto","bm25","dense","hybrid","rerank","adaptive").contains(mode) || limit<1 || limit>20)
+        if (!List.of("auto","bm25","dense","hybrid","rerank","adaptive","budgeted").contains(mode) || limit<1 || limit>20)
             throw new IllegalArgumentException("无效的检索策略或条数");
         if(query==null || query.isBlank() || query.length()>1000) throw new IllegalArgumentException("查询内容无效");
+        long started = System.nanoTime();
+        boolean budgeted = "budgeted".equals(mode);
+        Map<String,Long> timing = new LinkedHashMap<>();
         Map<String,String> docs=corpus(shop);
         List<String> lexical=HybridRanking.bm25(query,docs);
         List<String> ranked=lexical;
@@ -109,8 +114,13 @@ public class DiningKnowledge {
         if(!"bm25".equals(mode) && model.enabled() && !docs.isEmpty()) {
             try {
                 Map<String,Object> filter=Map.of("must",List.of(Map.of("has_id",docs.keySet())));
+                long stage = System.nanoTime();
+                JsonNode vector = model.embed(query);
+                timing.put("embedding", elapsedMs(stage));
+                stage = System.nanoTime();
                 JsonNode points=qdrant.postForObject(collection+"/points/search",
-                        Map.of("vector",model.embed(query),"limit",20,"filter",filter),JsonNode.class);
+                        Map.of("vector",vector,"limit",20,"filter",filter),JsonNode.class);
+                timing.put("qdrant", elapsedMs(stage));
                 List<String> dense=new ArrayList<>();
                 for(JsonNode point:points.path("result")) dense.add(point.get("id").asText());
                 if(!dense.isEmpty()) {
@@ -120,15 +130,34 @@ public class DiningKnowledge {
                     } else {
                         ranked=HybridRanking.fuse(lexical,dense);
                         method="bm25+dense+rrf";
-                        if ("adaptive".equals(mode) && !lexical.isEmpty() && lexical.get(0).equals(dense.get(0))) {
+                        if ((budgeted || "adaptive".equals(mode)) && !lexical.isEmpty() && lexical.get(0).equals(dense.get(0))) {
                             method += "+agreement";
                         } else if (!"hybrid".equals(mode)) {
-                            List<String> candidates=ranked.stream().map(docs::get).collect(Collectors.toList());
-                            List<String> reranked=new ArrayList<>();
-                            rerankAttempted=true;
-                            for(JsonNode item:model.rerank(query,candidates,limit))
-                                reranked.add(ranked.get(item.get("index").asInt()));
-                            if(!reranked.isEmpty()) { ranked=reranked; method+="+rerank"; }
+                            long remainingMs = RERANK_WINDOW_MS - elapsedMs(started);
+                            if (budgeted && remainingMs < 50) {
+                                method += "+budget";
+                            } else {
+                                int candidateCount = budgeted ? Math.min(ranked.size(), Math.max(10, limit)) : ranked.size();
+                                List<String> candidates = ranked.subList(0, candidateCount).stream().map(docs::get).collect(Collectors.toList());
+                                List<String> reranked = new ArrayList<>();
+                                rerankAttempted = true;
+                                stage = System.nanoTime();
+                                try {
+                                    JsonNode scores = budgeted ? model.rerankBounded(query, candidates, limit, remainingMs)
+                                            : model.rerank(query, candidates, limit);
+                                    for (JsonNode item : scores) {
+                                        int index = item.path("index").asInt(-1);
+                                        if (index < 0 || index >= candidateCount) throw new IllegalStateException("重排文档下标无效");
+                                        reranked.add(ranked.get(index));
+                                    }
+                                    if (!reranked.isEmpty()) {
+                                        ranked = reranked;
+                                        method += "+rerank";
+                                    }
+                                } finally {
+                                    timing.put("reranking", elapsedMs(stage));
+                                }
+                            }
                         }
                     }
                 }
@@ -137,6 +166,10 @@ public class DiningKnowledge {
             }
         }
         List<Map<String,String>> hits=ranked.stream().limit(limit).map(id->Map.of("documentId",id,"text",docs.get(id))).collect(Collectors.toList());
-        return Map.of("strategy",method,"references",hits,"rerankAttempted",rerankAttempted);
+        return Map.of("strategy",method,"references",hits,"rerankAttempted",rerankAttempted,"stageMs",timing);
+    }
+
+    private static long elapsedMs(long started) {
+        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
     }
 }
