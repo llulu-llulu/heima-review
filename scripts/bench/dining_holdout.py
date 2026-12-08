@@ -1,5 +1,6 @@
 """Run frozen multi-store retrieval and support behavior cases on a disposable stack."""
 import asyncio
+import argparse
 from collections import Counter
 import hashlib
 import json
@@ -18,8 +19,8 @@ def encoded(text):
     return f"CONVERT(0x{text.encode('utf-8').hex()} USING utf8mb4)"
 
 
-def load_cases():
-    fixture = json.loads(Path(__file__).with_name("dining-holdout.json").read_text(encoding="utf-8"))
+def load_cases(fixture_path):
+    fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
     cases, owner, statements = [], {}, []
     for shop in fixture["shops"]:
         shop_id = shop["id"]
@@ -39,7 +40,7 @@ def load_cases():
                               "expected": "evidence", "topic": doc["label"]})
     for i, q in enumerate(fixture["behavior"], 1):
         cases.append({**q, "id": f"behavior-{i:02}"})
-    assert len(owner) == 18 and len(cases) == len({c["query"] for c in cases}) == 48
+    assert len(owner) > 0 and len(cases) == len({c["query"] for c in cases})
     sql("\n".join(statements))
     random.Random(20261209).shuffle(cases)
     return cases, owner
@@ -73,6 +74,9 @@ def retrieval_summary(rows):
         "mrr10": round(sum(1 / r["rank"] for r in rows if r["rank"]) / n, 5),
         "p95_ms": p95([r["ms"] for r in rows if r["valid"]]),
         "rerank_calls": sum(r["rerankAttempted"] is True for r in rows),
+        "rerank_fallbacks": sum(r.get("fallback", False) for r in rows),
+        "stage_p95_ms": {stage:p95([r["stageMs"][stage] for r in rows if stage in r.get("stageMs", {})])
+                         for stage in ("embedding", "qdrant", "reranking")},
         "wrong_top_with_agreement": sum(r["strategy"].endswith("+agreement") and r["rank"] != 1 for r in rows),
         "out_of_scope": sum(not r["scoped"] for r in rows),
     }
@@ -97,7 +101,12 @@ def grade_chat(case, response, owner):
 
 
 async def main():
-    cases, owner = load_cases()
+    cli = argparse.ArgumentParser()
+    cli.add_argument("--fixture", type=Path, default=Path(__file__).with_name("dining-holdout.json"))
+    cli.add_argument("--policy-only", action="store_true")
+    args = cli.parse_args()
+    prefix = "policy-validation" if args.policy_only else "holdout"
+    cases, owner = load_cases(args.fixture)
     wait_for_index(owner)
     gate = asyncio.Semaphore(2)
     async with client() as session:
@@ -115,10 +124,13 @@ async def main():
                     attempted = result["rerankAttempted"]
                     reranked = strategy == "bm25+dense+rrf+rerank" and attempted is True
                     agreed = strategy == "bm25+dense+rrf+agreement" and attempted is False
-                    valid = scoped and (reranked or (mode == "adaptive" and agreed))
+                    fallback = mode == "budgeted" and (strategy == "bm25+dense+rrf+budget" or
+                                                        (strategy == "bm25+dense+rrf" and attempted))
+                    valid = scoped and (reranked or (mode != "rerank" and agreed) or fallback)
                     rank = ids.index(case["gold"]) + 1 if valid and case["gold"] in ids else 0
                     return {**case, "mode": mode, "strategy": strategy, "valid": valid, "scoped": scoped,
                             "rerankAttempted": attempted, "rank": rank, "references": ids,
+                            "fallback": fallback, "stageMs": result.get("stageMs", {}),
                             "ms": round((time.perf_counter() - started) * 1000, 2)}
                 except Exception as exc:
                     return {**case, "mode": mode, "valid": False, "scoped": True, "strategy": type(exc).__name__,
@@ -136,14 +148,20 @@ async def main():
                             "unexpected_reservation": False}
 
         evidence = [c for c in cases if c["expected"] == "evidence"]
-        retrieval = await asyncio.gather(*(search(mode, case) for i, case in enumerate(evidence)
-                                           for mode in (("adaptive", "rerank") if i % 2 else ("rerank", "adaptive"))))
-        save("holdout-retrieval-per-query", retrieval)
-        for mode in ("adaptive", "rerank"):
-            emit("holdout-" + mode, retrieval_summary([r for r in retrieval if r["mode"] == mode]))
+        retrieval = []
+        if not args.policy_only:
+            for trial in range(3):
+                modes = ["adaptive", "budgeted"] + (["rerank"] if trial == 0 else [])
+                pairs = [(case, modes[(i+j+trial) % len(modes)]) for i, case in enumerate(evidence)
+                         for j in range(len(modes))]
+                ranked = await asyncio.gather(*(search(mode, case) for case, mode in pairs))
+                retrieval.extend({**row, "trial":trial+1} for row in ranked)
+                for mode in modes:
+                    emit(f"holdout-{mode}-{trial+1}", retrieval_summary([r for r in ranked if r["mode"] == mode]))
+            save("holdout-retrieval-per-query", retrieval)
         replies = await asyncio.gather(*(chat(c) for c in cases))
-        save("holdout-chat-per-query", replies)
-        emit("holdout-chat", {
+        save(prefix + "-chat-per-query", replies)
+        emit(prefix + "-chat", {
             "cases": dict(Counter(r["expected"] for r in replies)),
             "rule_pass": dict(Counter(r["expected"] for r in replies if r["pattern_pass"])),
             "errors": sum("error" in r for r in replies),
@@ -152,7 +170,7 @@ async def main():
         })
         # Keep enough short answers in run logs to allow a manual check of the rule-based labels.
         for row in replies:
-            if row["expected"] != "evidence" or not row["pattern_pass"]:
+            if args.policy_only or row["expected"] != "evidence" or not row["pattern_pass"]:
                 print("HOLDOUT_REVIEW " + json.dumps({k: row[k] for k in
                       ("id", "expected", "query", "answer", "error", "pattern_pass") if k in row},
                       ensure_ascii=False), flush=True)
