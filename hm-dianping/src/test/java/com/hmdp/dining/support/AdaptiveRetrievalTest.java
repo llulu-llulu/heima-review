@@ -34,6 +34,7 @@ public class AdaptiveRetrievalTest {
         doReturn(Map.of("a", "refund policy", "b", "delivery fee")).when(knowledge).corpus(7L);
         when(model.enabled()).thenReturn(true);
         when(model.embed("refund")).thenReturn(json.createArrayNode().add(1.0));
+        when(model.embedBounded("refund")).thenReturn(json.createArrayNode().add(1.0));
     }
 
     private void denseRanks(String first, String second) {
@@ -86,6 +87,16 @@ public class AdaptiveRetrievalTest {
         assertEquals("bm25+dense+rrf", result.get("strategy"));
         assertEquals(true, result.get("rerankAttempted"));
         assertEquals(5, ((List<?>)result.get("references")).size());
+        qdrant.verify();
+    }
+
+    @Test public void budgetedEmbeddingFailureReturnsLexicalEvidenceWithoutReranking() {
+        when(model.embedBounded("refund")).thenThrow(new ResourceAccessException("timeout"));
+        Map<String,Object> result = knowledge.search(7, "refund", "budgeted", 5);
+        assertEquals("bm25+budget", result.get("strategy"));
+        assertEquals(false, result.get("rerankAttempted"));
+        assertEquals(1, ((List<?>)result.get("references")).size());
+        verify(model, never()).rerankBounded(anyString(), anyList(), anyInt(), anyLong());
         qdrant.verify();
     }
 }
