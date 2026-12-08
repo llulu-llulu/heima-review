@@ -108,6 +108,8 @@ public class ShopCacheLayers {
     }
 
     @Bean
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
+            name="dining.cache-listener-enabled", havingValue="true", matchIfMissing=true)
     public RedisMessageListenerContainer shopCacheListener(RedisConnectionFactory factory) {
         RedisMessageListenerContainer listener=new RedisMessageListenerContainer();
         listener.setConnectionFactory(factory);
