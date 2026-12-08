@@ -5,11 +5,15 @@ on:
     branches: [feature/dining-orders-rag]
     paths:
       - 'scripts/bench/dining-holdout.json'
+      - 'scripts/bench/dining-policy-validation.json'
       - 'scripts/bench/dining_holdout.py'
       - 'hm-dianping/src/main/java/com/hmdp/dining/support/**'
       - '.github/workflows/dining-holdout.yml'
 permissions:
   contents: read
+concurrency:
+  group: dining-holdout-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   holdout:
     runs-on: ubuntu-latest
@@ -33,6 +37,7 @@ jobs:
           if [ -z "$DASHSCOPE_API_KEY" ]; then echo "A repository or environment Bailian key is required."; exit 1; fi
           docker compose -f docker-compose.yml -f scripts/bench/compose.yml up -d --build --wait --wait-timeout 240
       - run: python3 scripts/bench/dining_holdout.py
+      - run: python3 scripts/bench/dining_holdout.py --fixture scripts/bench/dining-policy-validation.json --policy-only
       - uses: actions/upload-artifact@v4
         if: always()
         with:
