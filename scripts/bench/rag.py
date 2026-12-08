@@ -45,6 +45,7 @@ def indexed():
 
 def summarize(mode,rows):
     ranks=[r["rank"] for r in rows]
+    vector_rows=[r for r in rows if r["valid"] and (r["strategy"].startswith("bm25+dense") or r["strategy"]=="dense")]
     return {"questions":len(rows),"valid":sum(r["valid"] for r in rows),"recall5":sum(0<x<=5 for x in ranks)/len(rows),
             "recall10":sum(0<x<=10 for x in ranks)/len(rows),"mrr10":round(sum(1/x for x in ranks if x)/len(rows),5),
             "p95_ms":p95([r["ms"] for r in rows if r["valid"]]),"strategy_seen":sorted(set(r["strategy"] for r in rows)),
@@ -52,7 +53,9 @@ def summarize(mode,rows):
             "rerank_successes":sum(r["strategy"]==STRATEGY["rerank"] for r in rows),
             "unknown_attempts":sum(r["rerank_attempted"] is None for r in rows),
             "lexical_fallbacks":sum(r["strategy"]=="bm25+budget" for r in rows),
-            "dense_completed":sum(r["strategy"].startswith("bm25+dense") or r["strategy"]=="dense" for r in rows),
+            "dense_completed":len(vector_rows),
+            "p95_with_dense_ms":p95([r["ms"] for r in vector_rows]),
+            "p95_lexical_fallback_ms":p95([r["ms"] for r in rows if r["valid"] and r["strategy"]=="bm25+budget"]),
             "fallback_causes":dict(Counter(r["failure"]["stage"]+":"+r["failure"]["exception"]
                                            for r in rows if r["failure"])),
             "rrf_fallbacks":sum(mode=="budgeted" and r["strategy"] in ("bm25+dense+rrf+budget","bm25+dense+rrf") for r in rows),
