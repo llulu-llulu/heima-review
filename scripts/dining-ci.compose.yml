@@ -1,0 +1,14 @@
+services:
+  dining-fixture:
+    image: python:3.12-alpine
+    command: python /provider.py
+    volumes:
+      - ./scripts/dining-provider-fixture.py:/provider.py:ro
+    networks: [hmdp-net]
+  app:
+    environment:
+      DINING_AI_HOST: http://dining-fixture:8123
+      DINING_AI_KEY: local-functional-check
+      DINING_INDEX_ENABLED: "true"
+      DINING_INDEX_INTERVAL_MS: "5000"
+      DINING_DEMO_PAYMENT: "true"

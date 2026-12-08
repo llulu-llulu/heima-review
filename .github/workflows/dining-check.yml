@@ -19,3 +19,10 @@ jobs:
       - run: mvn -B -f hm-dianping/pom.xml verify
       - run: docker compose config --quiet
       - run: node --check nginx/dining.js
+      - name: Start disposable dining services
+        run: docker compose -f docker-compose.yml -f scripts/dining-ci.compose.yml up --build --wait --wait-timeout 240 -d
+      - name: Exercise authenticated dining and support APIs
+        run: python3 scripts/dining-smoke.py
+      - name: Show service states on failure
+        if: failure()
+        run: docker compose ps -a

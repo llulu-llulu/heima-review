@@ -34,6 +34,7 @@ public class RocketDiningTransport implements DiningTransport {
     public void start() throws Exception {
         consumer.setConsumeMessageBatchMaxSize(1);
         consumer.setMaxReconsumeTimes(8);
+        consumer.setConsumeFromWhere(org.apache.rocketmq.common.consumer.ConsumeFromWhere.CONSUME_FROM_FIRST_OFFSET);
         consumer.subscribe(TOPIC,"CREATE || EXPIRE");
         consumer.registerMessageListener((MessageListenerConcurrently)(messages,ctx)->{
             for (MessageExt message:messages) {
