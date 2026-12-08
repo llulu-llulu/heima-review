@@ -77,6 +77,9 @@ def retrieval_summary(rows):
         "rerank_successes": sum(r["strategy"] == "bm25+dense+rrf+rerank" for r in rows),
         "rerank_fallbacks": sum(r.get("fallback", False) for r in rows),
         "lexical_fallbacks": sum(r["strategy"] == "bm25+budget" for r in rows),
+        "dense_completed": sum(r["strategy"].startswith("bm25+dense") for r in rows),
+        "fallback_causes": dict(Counter(r["failure"]["stage"] + ":" + r["failure"]["exception"]
+                                       for r in rows if r.get("failure"))),
         "stage_p95_ms": {stage:p95([r["stageMs"][stage] for r in rows if stage in r.get("stageMs", {})])
                          for stage in ("embedding", "qdrant", "reranking")},
         "wrong_top_with_agreement": sum(r["strategy"].endswith("+agreement") and r["rank"] != 1 for r in rows),
@@ -138,6 +141,7 @@ async def main():
                     return {**case, "mode": mode, "strategy": strategy, "valid": valid, "scoped": scoped,
                             "rerankAttempted": attempted, "rank": rank, "references": ids,
                             "fallback": fallback, "stageMs": result.get("stageMs", {}),
+                            "failure": result.get("retrievalFailure", {}),
                             "ms": round((time.perf_counter() - started) * 1000, 2)}
                 except Exception as exc:
                     return {**case, "mode": mode, "valid": False, "scoped": True, "strategy": type(exc).__name__,
