@@ -99,4 +99,15 @@ public class AdaptiveRetrievalTest {
         verify(model, never()).rerankBounded(anyString(), anyList(), anyInt(), anyLong());
         qdrant.verify();
     }
+
+    @Test public void budgetedHybridUsesBoundedEmbeddingAndNeverReranksDisagreement() {
+        denseRanks("b", "a");
+        Map<String,Object> result = knowledge.search(7, "refund", "hybrid-budgeted", 5);
+        assertEquals("bm25+dense+rrf", result.get("strategy"));
+        assertEquals(false, result.get("rerankAttempted"));
+        verify(model).embedBounded("refund");
+        verify(model, never()).rerank(anyString(), anyList(), anyInt());
+        verify(model, never()).rerankBounded(anyString(), anyList(), anyInt(), anyLong());
+        qdrant.verify();
+    }
 }
