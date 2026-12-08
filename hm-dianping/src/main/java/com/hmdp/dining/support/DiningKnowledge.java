@@ -47,8 +47,30 @@ public class DiningKnowledge {
 
     private void add(Map<String,String> docs,long shop,String source,String text) {
         // Content-addressed points let reads exclude deleted or superseded policies immediately.
-        String id=UUID.nameUUIDFromBytes((shop+"/"+source+"/"+text).getBytes(StandardCharsets.UTF_8)).toString();
-        docs.put(id,text);
+        docs.put(documentId(shop, source, text), text);
+    }
+
+    private String documentId(long shop, String source, String text) {
+        return UUID.nameUUIDFromBytes((shop + "/" + source + "/" + text).getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    Optional<DiningPolicyAnswer.Reply> policyAnswer(long shop, String question) {
+        Map<String,Map<String,String>> evidence = new HashMap<>();
+        Set<String> ambiguous = new HashSet<>();
+        Map<String,String> types = Map.of("漏送退款", "refund", "送错退款", "refund", "夜间配送", "delivery", "包间", "faq");
+        for (Map<String,Object> row : db.queryForList(
+                "SELECT id,kind,body FROM dining_knowledge WHERE shop_id=? AND kind IN ('refund','delivery','faq')", shop)) {
+            String text = row.get("body").toString();
+            int delimiter = text.indexOf('。');
+            if (delimiter < 0) continue;
+            String label = text.substring(0, delimiter);
+            String kind = row.get("kind").toString();
+            if (!kind.equals(types.get(label))) continue;
+            String id = documentId(shop, kind + "-" + row.get("id"), text);
+            if (evidence.put(label, Map.of("documentId", id, "text", text)) != null) ambiguous.add(label);
+        }
+        ambiguous.forEach(evidence::remove);
+        return DiningPolicyAnswer.from(question, evidence);
     }
 
     @Scheduled(initialDelay=10000,fixedDelayString="${dining.index-interval-ms:600000}")
