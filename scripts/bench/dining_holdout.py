@@ -36,7 +36,7 @@ def load_cases(fixture_path):
             owner[gold] = shop_id
             statements.append(f"INSERT INTO dining_knowledge VALUES({db_id},{shop_id},'{doc['kind']}',{encoded(body)});")
             for j, q in enumerate(doc["questions"], 1):
-                cases.append({**q, "id": f"{shop_id}-{i}-{j}", "shopId": shop_id, "gold": gold,
+                cases.append({**q, "id": f"{shop_id}-{i}-{j}", "shopId": shop_id, "gold": gold, "gold_text": body,
                               "expected": "evidence", "topic": doc["label"]})
     for i, q in enumerate(fixture["behavior"], 1):
         cases.append({**q, "id": f"behavior-{i:02}"})
@@ -97,6 +97,7 @@ def grade_chat(case, response, owner):
     candidates = response.get("pendingReservations", [])
     return {"answer": answer, "references": ids, "scoped": scoped,
             "pattern_pass": matched and scoped and not candidates,
+            "verbatim_gold": answer == case.get("gold_text") and case.get("gold") in ids,
             "unexpected_reservation": bool(candidates)}
 
 
@@ -164,6 +165,7 @@ async def main():
         emit(prefix + "-chat", {
             "cases": dict(Counter(r["expected"] for r in replies)),
             "rule_pass": dict(Counter(r["expected"] for r in replies if r["pattern_pass"])),
+            "verbatim_gold": sum(r.get("verbatim_gold", False) for r in replies),
             "errors": sum("error" in r for r in replies),
             "out_of_scope": sum(not r["scoped"] for r in replies),
             "unexpected_reservation": sum(r["unexpected_reservation"] for r in replies),
@@ -177,6 +179,8 @@ async def main():
         if any(not r["valid"] for r in retrieval) or any(
                 "error" in r or not r["scoped"] or r["unexpected_reservation"] for r in replies):
             raise RuntimeError("A retrieval or support case failed its infrastructure or isolation check")
+        if args.policy_only and any(not r.get("verbatim_gold", False) for r in replies if r["expected"] == "evidence"):
+            raise AssertionError("Every structured policy answer must quote its marked source exactly")
 
 
 if __name__ == "__main__":
