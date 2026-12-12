@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="1000" viewBox="0 0 1600 1000" role="img" aria-labelledby="title">
+  <title id="title">远山和暮色中的栗色马</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#407788"/><stop offset=".31" stop-color="#a4c3b6"/>
+      <stop offset=".48" stop-color="#ffe0a0"/><stop offset=".7" stop-color="#ed9262"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#fff9c9"/><stop offset=".48" stop-color="#ffd580" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#ffdd96" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="meadow" x2=".1" y2="1">
+      <stop stop-color="#ffc980"/><stop offset=".38" stop-color="#d58640"/>
+      <stop offset=".72" stop-color="#945236"/><stop offset="1" stop-color="#2f3431"/>
+    </linearGradient>
+    <linearGradient id="coat" x1=".9" y1="0" x2=".4" y2=".95">
+      <stop stop-color="#f79849"/><stop offset=".3" stop-color="#c85826"/>
+      <stop offset=".61" stop-color="#963b1d"/><stop offset=".91" stop-color="#572524"/>
+      <stop offset="1" stop-color="#3f2426"/>
+    </linearGradient>
+    <linearGradient id="leg" x2="0" y2="1">
+      <stop stop-color="#9c3f24"/><stop offset=".6" stop-color="#542120"/><stop offset="1" stop-color="#231c20"/>
+    </linearGradient>
+    <linearGradient id="mane" x2="0" y2="1">
+      <stop stop-color="#70281b"/><stop offset=".6" stop-color="#3c191a"/><stop offset="1" stop-color="#27191d"/>
+    </linearGradient>
+    <path id="pine" d="M0 0 8 27 4 25 15 43 9 42 21 63 12 60 25 81 16 79 30 99 4 96 4 117H-4L-3 96-29 101-16 78-24 82-12 59-20 63-8 41-14 45-4 24-9 28Z"/>
+    <g id="grove">
+      <use xlink:href="#pine" transform="translate(35 40) scale(.66)"/>
+      <use xlink:href="#pine" transform="translate(73 11) scale(.96)"/>
+      <use xlink:href="#pine" transform="translate(110 50) scale(.62)"/>
+      <use xlink:href="#pine" transform="translate(142 33) scale(.75)"/>
+      <use xlink:href="#pine" transform="translate(180 55) scale(.6)"/>
+    </g>
+    <g id="grass">
+      <path d="M0 0Q-4-34-23-41Q-4-30-4 0M0 0Q3-35 17-47Q7-30 4 0M4 0Q15-28 25-25Q16-25 8 0M0 0Q-5-36-1-58L2 0"/>
+      <path stroke="currentColor" stroke-width="1.5" fill="none" d="M-8 0Q-15-28-35-31M4 0Q0-32 7-66"/>
+    </g>
+    <g id="bird" fill="#32464a">
+      <path d="M0 0Q13-8 23 1Q32-15 51-16Q32-11 24 7Q12-4 0 0"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H1600V1000H0Z"/>
+  <circle fill="url(#light)" cx="1040" cy="342" r="575"/>
+  <circle fill="#fff2b6" cx="1040" cy="342" r="190"/>
+  <g fill="#fff3c5" opacity=".78">
+    <path d="M-22 168q83-4 123-19t111-6q44-23 103 0 80-9 141 16l290 12-768 4Z"/>
+    <path d="M470 222q75-4 113-16 37-9 68 0l54 2 132 17Z"/>
+    <path d="M1600 245q-126-17-168-9-69-16-97 0-39-5-59 10l-135 6 459 4Z"/>
+    <path d="M484 301h299l-103 7H431ZM1353 280h247v6Z"/>
+  </g>
+  <use xlink:href="#bird" transform="translate(516 229) scale(.76)"/>
+  <use xlink:href="#bird" transform="translate(592 186) rotate(17) scale(1.14)"/>
+  <use xlink:href="#bird" transform="translate(640 226) rotate(-8) scale(.64)"/>
+  <path fill="#b89376" d="M0 359 179 312 251 358 325 324 408 345 493 390 619 339 711 385 780 353 965 417 1143 396 1244 336 1313 363 1394 316 1493 353 1600 330V710H0Z"/>
+  <path fill="#85766b" d="M0 288 187 353 297 408 438 368 491 388 573 427 650 421 766 473 932 518 1194 437 1297 420 1381 379 1470 412 1600 334V735H0Z"/>
+  <path fill="#576967" d="M0 339Q78 355 176 405T365 456Q430 425 529 446L657 493Q690 484 786 511L951 536 1060 497 1172 490 1304 434 1370 466 1463 427 1600 419V712H0Z"/>
+  <g fill="#475952">
+    <use xlink:href="#grove" transform="translate(84 384) scale(.95)"/>
+    <use xlink:href="#grove" transform="translate(232 404) scale(.98)"/>
+    <use xlink:href="#grove" transform="translate(404 436) scale(.86)"/>
+    <use xlink:href="#grove" transform="translate(567 463) scale(.76)"/>
+    <use xlink:href="#grove" transform="translate(1213 416) scale(.92)"/>
+    <use xlink:href="#grove" transform="translate(1364 389) scale(1.2)"/>
+    <path d="M0 428Q201 469 430 505T832 566Q1305 510 1600 456V745H0Z"/>
+  </g>
+  <path fill="#d99c60" d="M0 548Q622 602 977 561T1600 559V787H0Z"/>
+  <path fill="#f2bf7c" d="M583 568Q908 570 1290 517T1600 503V574L756 624Z"/>
+  <path fill="#324a41" d="M0 442Q256 481 452 545L673 598 453 646 0 670ZM1600 435Q1496 457 1450 490T1198 583L1600 615Z"/>
+  <g fill="#30443d">
+    <use xlink:href="#grove" transform="translate(-80 232) scale(2.7)"/>
+    <use xlink:href="#grove" transform="translate(235 372) scale(1.85)"/>
+    <use xlink:href="#grove" transform="translate(1318 360) scale(1.7)"/>
+    <use xlink:href="#pine" transform="translate(1570 156) scale(3.3)"/>
+  </g>
+  <path fill="url(#meadow)" d="M0 562Q296 544 672 592 1104 569 1600 509V1000H0Z"/>
+  <path fill="#b87041" d="M0 577Q452 568 839 681T1600 635V790Q764 641 0 719Z"/>
+  <path fill="#ffe29b" opacity=".64" d="M1600 539Q1261 534 793 644 1201 569 1487 563ZM927 663Q1263 598 1600 578V594Q1204 619 927 663Z"/>
+  <g fill="none" stroke="#694231" stroke-linecap="round">
+    <path stroke-width="9" d="M-12 638 221 623 406 620 611 631 766 651M-12 683 221 659 406 652 611 657 766 670M1180 633 1323 605 1486 585 1610 566M1180 659 1323 636 1486 620 1610 608"/>
+    <path stroke-width="15" d="M18 598V746M220 603V715M405 601V694M611 618V683M1199 611V682M1325 584V675M1487 558V676"/>
+  </g>
+  <path fill="#ffe49c" opacity=".6" d="M1600 686Q1442 663 1207 705L959 744Q1217 708 1600 739ZM435 688Q616 689 750 721L535 701Z"/>
+  <path fill="#58342d" opacity=".68" d="M405 810Q599 772 701 760L893 766 1192 774 955 786 1007 801 754 788 585 811Z"/>
+  <g transform="translate(537 173)">
+    <!-- Windblown tail and legs on the far side. -->
+    <path fill="url(#mane)" d="M158 204C94 170 86 215 26 217Q-49 212-67 262C-30 212 11 271 60 242Q-18 288-79 261C-40 305 4 298 36 280-4 310-19 352-64 351-6 379 72 302 81 288L48 337Q94 324 117 256L147 247Z"/>
+    <path fill="#ad5024" d="M-68 251C-26 182 23 249 97 199Q125 182 156 203C72 186 88 247 12 267Q47 248 53 235C-5 247-23 212-68 251Z"/>
+    <path fill="#3a1e20" d="M142 265 245 295 219 398Q214 408 222 432L255 514Q269 554 281 559L288 574 310 593 267 594 259 576 258 566Q241 507 194 463L181 427 147 375Z"/>
+    <path fill="#401f1f" d="M375 250Q414 255 437 312L488 366Q525 390 516 427L469 515Q463 530 476 539L481 561 451 554 438 534 444 513 480 416 411 379Q370 351 375 250"/>
+    <path fill="#f1b66e" d="M439 315Q533 382 517 426L476 504 512 417Q515 386 456 338Z"/>
+    <!-- Barrel, neck, face and nearer foreleg. -->
+    <path fill="url(#coat)" d="M112 211Q149 162 207 179C290 203 306 179 355 167Q384 162 394 129C408 98 433 65 465 70L484 46 487 76Q517 72 526 105L578 177Q592 186 581 201L565 216Q558 222 547 212L508 190Q482 200 460 170L449 231Q469 295 432 336C417 374 426 416 431 440L427 469Q414 512 422 555L421 569 442 597 402 597 397 579 389 565Q397 509 386 473L379 448 382 424 358 373Q284 406 208 369L123 331Q65 280 112 211Z"/>
+    <path fill="#75321f" d="M367 208Q427 183 443 103C431 200 457 242 437 267Q446 239 409 229L396 301Q349 300 329 270Z"/>
+    <path fill="#ee8e46" d="M353 183Q395 167 411 125 392 194 346 199C303 205 283 226 244 226 285 203 318 199 353 183Z"/>
+    <path fill="#ee954e" d="M427 225Q481 269 410 348 456 279 427 225Z"/>
+    <path fill="#461f20" d="M472 110Q473 162 512 177L492 184Q471 184 453 160Z"/>
+    <path fill="#ffdfa2" d="M491 84Q516 80 526 109L574 177 556 183Q543 153 525 138L511 107Z"/>
+    <path fill="#492127" d="M543 177Q563 169 572 174L585 184Q590 197 575 206L563 218Q550 217 540 204Z"/>
+    <path fill="#160f16" d="M564 181Q575 181 573 188T562 188Q558 185 564 181ZM502 114Q513 106 520 117 509 125 502 114Z"/>
+    <circle fill="#fff1be" cx="513" cy="114" r="2.2"/>
+    <path fill="#3f1e1a" d="M507 97 479 68 456 35Q448 64 463 87Z"/>
+    <path fill="#fb9643" d="M458 40Q463 73 477 69Z"/>
+    <path fill="#55251e" d="M435 82Q453 56 493 79L531 100Q513 101 502 90L513 107 466 85Z"/>
+    <path fill="#28181a" d="M374 376Q402 385 427 349L416 387 427 444 422 469 418 481 411 456 391 446Z"/>
+    <path fill="#ffcf8f" d="M391 515 403 535 415 524 418 511 423 558 421 576 396 580 390 561Z"/>
+    <path fill="#291d1f" d="M395 574 423 569 444 594 442 601 402 601Z"/>
+    <!-- Rounded hip, near hind leg and fetlock. -->
+    <path fill="url(#leg)" d="M202 189Q271 226 243 315L183 386Q147 407 121 430L93 493 63 559 72 577 93 595 49 598 40 582 36 561Q57 509 73 457L84 417Q94 404 92 392L93 291C87 240 130 176 202 189Z"/>
+    <path fill="#dd7231" d="M103 251C121 168 231 162 235 233 219 218 192 211 162 218Q130 223 103 251Z"/>
+    <path fill="#662822" d="M193 268C176 338 92 337 97 397L87 423 124 389C180 350 224 356 238 282L203 313Z"/>
+    <path fill="#381b1d" d="M72 551 40 550 37 561 41 582 49 598 94 598 87 587 65 574Z"/>
+    <path fill="#29191b" d="M37 567 64 571 83 581 97 596 96 601 48 601Z"/>
+    <path fill="url(#mane)" d="M466 74Q408 50 357 92L313 113 350 111Q330 125 308 129C262 141 226 102 189 133Q244 127 273 159Q309 177 355 155L326 174C385 174 427 132 432 115L413 153Q441 136 449 104Z"/>
+    <path fill="#d06832" d="M449 72Q410 57 353 104 383 75 418 66L383 68Q426 57 449 72ZM263 136Q318 174 390 113 327 183 263 136Z"/>
+    <path d="M97 243Q123 162 207 181M347 94Q437 39 475 77M500 81Q522 85 527 108L581 180M463 181 451 232Q470 293 436 329M433 342Q421 369 431 427" fill="none" stroke="#ffc573" stroke-linecap="round" stroke-width="4"/>
+    <path d="M471 84 542 187 532 203M542 187 572 169M469 84 454 164 483 191 534 201" fill="none" stroke="#241f22" stroke-width="5"/>
+    <circle fill="none" stroke="#ffc675" cx="538" cy="190" r="7" stroke-width="3"/>
+  </g>
+  <path fill="#8d512c" d="M0 797Q234 712 461 794T998 848Q1151 793 1600 765V1000H0Z"/>
+  <path fill="#5c4230" d="M0 747Q196 788 437 846T991 909Q1301 776 1600 794V1000H0Z"/>
+  <g fill="#58432f" color="#58432f">
+    <use xlink:href="#grass" transform="translate(1232 859) scale(2.3)"/>
+    <use xlink:href="#grass" transform="translate(1303 858) scale(1.6)"/>
+    <use xlink:href="#grass" transform="translate(1360 840) scale(1.9)"/>
+    <use xlink:href="#grass" transform="translate(1445 831) scale(2.4)"/>
+    <use xlink:href="#grass" transform="translate(1496 835) scale(1.5)"/>
+    <use xlink:href="#grass" transform="translate(1555 840) scale(2.8)"/>
+    <use xlink:href="#grass" transform="translate(281 839) scale(2.3)"/>
+    <use xlink:href="#grass" transform="translate(351 858) scale(2)"/>
+    <use xlink:href="#grass" transform="translate(434 889) scale(1.6)"/>
+    <use xlink:href="#grass" transform="translate(505 884) scale(1.3)"/>
+  </g>
+  <path fill="#243431" d="M0 834Q614 984 1066 961 1280 838 1600 861V1000H0Z"/>
+  <g fill="#243431" color="#243431">
+    <use xlink:href="#grass" transform="translate(85 912) scale(4)"/>
+    <use xlink:href="#grass" transform="translate(159 918) scale(2.6)"/>
+    <use xlink:href="#grass" transform="translate(282 949) scale(2.9)"/>
+    <use xlink:href="#grass" transform="translate(574 945) scale(1.5)"/>
+    <use xlink:href="#grass" transform="translate(1032 984) scale(2.2)"/>
+    <use xlink:href="#grass" transform="translate(1133 967) scale(2.5)"/>
+    <use xlink:href="#grass" transform="translate(1314 939) scale(3.3)"/>
+    <use xlink:href="#grass" transform="translate(1403 903) scale(2.2)"/>
+    <use xlink:href="#grass" transform="translate(1452 935) scale(2.9)"/>
+    <use xlink:href="#grass" transform="translate(1496 934) scale(3.8)"/>
+    <use xlink:href="#grass" transform="translate(1563 973) scale(3.2)"/>
+  </g>
+</svg>

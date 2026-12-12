@@ -9,7 +9,7 @@
   new Vue({
     el: "#app",
     data: {
-      shop: null, photos: [], index: 0, vouchers: [], open: {}, pending: {}, accepted: {}, feedback: {},
+      publicDemo: ShopGuide.publicDemo, shop: null, photos: [], index: 0, vouchers: [], open: {}, pending: {}, accepted: {}, feedback: {},
       error: "", offerError: "", loadingOffers: false, notice: "", now: Date.now(), locationUrl: location.href
     },
     computed: {
@@ -18,7 +18,7 @@
       },
       ask() {
         const question = this.shop.name + (this.offers.length ? "有哪些优惠券？" : "几点营业？");
-        return "ai.html?question=" + encodeURIComponent(question);
+        return (this.publicDemo ? "ai.html#question=" : "ai.html?question=") + encodeURIComponent(question);
       }
     },
     created() {
@@ -75,7 +75,7 @@
         try {
           this.vouchers = await ShopGuide.request("/voucher/list/" + id) || [];
         } catch (error) {
-          this.offerError = "暂时无法加载优惠";
+          this.offerError = this.publicDemo ? error.message : "暂时无法加载优惠";
         } finally {
           this.loadingOffers = false;
         }
@@ -91,7 +91,7 @@
       },
       async buy(v) {
         this.now = Date.now();
-        if (!v.type || this.blocked(v)) return;
+        if (this.publicDemo || !v.type || this.blocked(v)) return;
         this.$set(this.pending, v.id, true);
         this.$set(this.feedback, v.id, "");
         try {

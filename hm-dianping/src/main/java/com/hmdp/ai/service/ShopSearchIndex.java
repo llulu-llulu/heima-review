@@ -4,7 +4,6 @@ import com.hmdp.ai.dto.KnowledgeDocument;
 import com.hmdp.entity.Blog;
 import com.hmdp.entity.Shop;
 import com.hmdp.entity.Voucher;
-import org.springframework.util.StringUtils;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -68,7 +67,7 @@ final class ShopSearchIndex {
         if (typeId != null) {
             labels.add("type:" + typeId);
         }
-        Arrays.stream(tags).filter(StringUtils::hasText).forEach(labels::add);
+        Arrays.stream(tags).filter(ShopSearchIndex::hasText).forEach(labels::add);
         doc.setTags(labels);
         Entry entry = new Entry(doc, typeId);
         entries.add(entry);
@@ -82,7 +81,7 @@ final class ShopSearchIndex {
     }
 
     List<KnowledgeDocument> search(String question, Long typeId, int limit) {
-        if (!StringUtils.hasText(question)) {
+        if (!hasText(question)) {
             return Collections.emptyList();
         }
         String query = FILLER.matcher(question).replaceAll(" ");
@@ -143,12 +142,16 @@ final class ShopSearchIndex {
         return terms;
     }
 
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
     private static String join(String... values) {
-        return Arrays.stream(values).filter(StringUtils::hasText).collect(Collectors.joining(" "));
+        return Arrays.stream(values).filter(ShopSearchIndex::hasText).collect(Collectors.joining(" "));
     }
 
     private static String label(String field, String value) {
-        return StringUtils.hasText(value) ? field + value : null;
+        return hasText(value) ? field + value : null;
     }
 
     private static final class Match {

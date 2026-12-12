@@ -36,7 +36,7 @@
         <button @click="compact=true" :aria-pressed="compact" aria-label="列表"><guide-icon name="list"></guide-icon></button>
       </div>
     </div>
-    <p class="context muted" v-if="sort==='distance'">{{customPoint ? '指定坐标' : '杭州拱宸桥参考点'}}周边 5 公里 · 距离由近至远</p>
+    <p class="context muted" v-if="sort==='distance'">{{customPoint ? '指定坐标' : '杭州拱宸桥参考点'}}{{publicDemo ? '' : '周边 5 公里'}} · 距离由近至远</p>
     <p class="context muted" v-else-if="sort!=='default' && !done">依据已加载店铺排序，加载更多后会更新顺序。</p>
     <p class="context muted" v-if="typeError">{{typeError}} <button @click="fetchTypes">重试</button></p>
     <div class="grid" :class="{ compact }" :aria-busy="busy">

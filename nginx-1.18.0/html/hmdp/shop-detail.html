@@ -79,7 +79,7 @@
             <p v-if="v.subTitle">{{v.subTitle}}</p>
             <p v-if="v.type">{{period(v)}} · 剩 {{v.stock || 0}} 张</p>
           </div>
-          <button v-if="v.type" class="action buy" :disabled="!!blocked(v)" @click="buy(v)">{{blocked(v) || '限时抢购'}}</button>
+          <button v-if="v.type && !publicDemo" class="action buy" :disabled="!!blocked(v)" @click="buy(v)">{{blocked(v) || '限时抢购'}}</button>
           <button class="inline rules" @click="toggle(v)" :aria-expanded="!!open[v.id]">
             {{open[v.id] ? '收起' : '用券须知'}}<guide-icon name="plus"></guide-icon>
           </button>

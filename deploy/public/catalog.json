@@ -1,0 +1,335 @@
+{
+  "types": [
+    {
+      "id": 1,
+      "name": "美食"
+    },
+    {
+      "id": 2,
+      "name": "KTV"
+    },
+    {
+      "id": 3,
+      "name": "丽人·美发"
+    },
+    {
+      "id": 10,
+      "name": "美睫·美甲"
+    },
+    {
+      "id": 5,
+      "name": "按摩·足疗"
+    },
+    {
+      "id": 6,
+      "name": "美容SPA"
+    },
+    {
+      "id": 7,
+      "name": "亲子游乐"
+    },
+    {
+      "id": 8,
+      "name": "酒吧"
+    },
+    {
+      "id": 9,
+      "name": "轰趴馆"
+    },
+    {
+      "id": 4,
+      "name": "健身运动"
+    }
+  ],
+  "shops": [
+    {
+      "id": 1,
+      "typeId": 1,
+      "name": "103茶餐厅",
+      "area": "大关",
+      "address": "大关路·运河里 1 层",
+      "x": 120.1492,
+      "y": 30.3161,
+      "avgPrice": 68,
+      "sold": 2318,
+      "comments": 426,
+      "score": 45,
+      "openHours": "10:00-22:00",
+      "images": ""
+    },
+    {
+      "id": 2,
+      "typeId": 1,
+      "name": "桥上潮汕牛肉火锅（运河上街店）",
+      "area": "运河上街",
+      "address": "运河上街东区 3 层",
+      "x": 120.1418,
+      "y": 30.3235,
+      "avgPrice": 98,
+      "sold": 1843,
+      "comments": 317,
+      "score": 47,
+      "openHours": "11:00-23:00",
+      "images": ""
+    },
+    {
+      "id": 3,
+      "typeId": 1,
+      "name": "榕记港式茶餐厅",
+      "area": "运河上街",
+      "address": "运河上街西区 2 层",
+      "x": 120.1406,
+      "y": 30.3238,
+      "avgPrice": 52,
+      "sold": 1756,
+      "comments": 282,
+      "score": 43,
+      "openHours": "08:30-21:30",
+      "images": ""
+    },
+    {
+      "id": 4,
+      "typeId": 1,
+      "name": "Mamala(杭州远洋乐堤港店)",
+      "area": "乐堤港",
+      "address": "远洋乐堤港·花园露台",
+      "x": 120.1422,
+      "y": 30.3093,
+      "avgPrice": 158,
+      "sold": 1080,
+      "comments": 196,
+      "score": 48,
+      "openHours": "11:00-22:30",
+      "images": ""
+    },
+    {
+      "id": 5,
+      "typeId": 1,
+      "name": "巷尾小馆·杭帮菜",
+      "area": "桥西",
+      "address": "桥西直街·沿河小院",
+      "x": 120.1362,
+      "y": 30.3208,
+      "avgPrice": 86,
+      "sold": 1328,
+      "comments": 251,
+      "score": 46,
+      "openHours": "11:00-21:00",
+      "images": ""
+    },
+    {
+      "id": 6,
+      "typeId": 1,
+      "name": "山野菌汤火锅",
+      "area": "武林广场",
+      "address": "武林广场·北街 2 层",
+      "x": 120.1627,
+      "y": 30.2749,
+      "avgPrice": 112,
+      "sold": 922,
+      "comments": 183,
+      "score": 44,
+      "openHours": "11:30-22:00",
+      "images": ""
+    },
+    {
+      "id": 7,
+      "typeId": 2,
+      "name": "半拍音乐空间 KTV",
+      "area": "运河上街",
+      "address": "运河上街东区 5 层",
+      "x": 120.1416,
+      "y": 30.3239,
+      "avgPrice": 78,
+      "sold": 640,
+      "comments": 135,
+      "score": 43,
+      "openHours": "12:00-23:30",
+      "images": ""
+    },
+    {
+      "id": 8,
+      "typeId": 3,
+      "name": "无界发型工作室",
+      "area": "大关",
+      "address": "大关路·运河里 2 层",
+      "x": 120.1496,
+      "y": 30.3163,
+      "avgPrice": 118,
+      "sold": 480,
+      "comments": 79,
+      "score": 45,
+      "openHours": "10:30-20:30",
+      "images": ""
+    },
+    {
+      "id": 9,
+      "typeId": 10,
+      "name": "杏色美甲与美睫",
+      "area": "武林广场",
+      "address": "武林广场·南巷 1 层",
+      "x": 120.1634,
+      "y": 30.2727,
+      "avgPrice": 128,
+      "sold": 372,
+      "comments": 87,
+      "score": 46,
+      "openHours": "10:00-20:00",
+      "images": ""
+    },
+    {
+      "id": 10,
+      "typeId": 4,
+      "name": "青屿马术俱乐部",
+      "area": "良渚",
+      "address": "良渚·草甸骑乘场",
+      "x": 120.0415,
+      "y": 30.3808,
+      "avgPrice": 198,
+      "sold": 246,
+      "comments": 58,
+      "score": 47,
+      "openHours": "09:00-17:00",
+      "images": "/imgs/blogs/riding.svg"
+    },
+    {
+      "id": 11,
+      "typeId": 5,
+      "name": "桥边足道",
+      "area": "桥西",
+      "address": "桥西直街·北段 2 层",
+      "x": 120.1364,
+      "y": 30.3232,
+      "avgPrice": 89,
+      "sold": 810,
+      "comments": 129,
+      "score": 42,
+      "openHours": "11:00-23:00",
+      "images": ""
+    },
+    {
+      "id": 12,
+      "typeId": 6,
+      "name": "听泉美容 SPA",
+      "area": "乐堤港",
+      "address": "远洋乐堤港·西侧 3 层",
+      "x": 120.1417,
+      "y": 30.3097,
+      "avgPrice": 198,
+      "sold": 340,
+      "comments": 80,
+      "score": 45,
+      "openHours": "10:00-21:30",
+      "images": ""
+    },
+    {
+      "id": 13,
+      "typeId": 7,
+      "name": "积木港亲子乐园",
+      "area": "大关",
+      "address": "大关路·运河里 3 层",
+      "x": 120.1494,
+      "y": 30.3166,
+      "avgPrice": 59,
+      "sold": 836,
+      "comments": 171,
+      "score": 46,
+      "openHours": "09:30-20:00",
+      "images": ""
+    },
+    {
+      "id": 14,
+      "typeId": 8,
+      "name": "月台声音酒吧",
+      "area": "桥西",
+      "address": "桥西直街·小码头",
+      "x": 120.1368,
+      "y": 30.3194,
+      "avgPrice": 96,
+      "sold": 361,
+      "comments": 91,
+      "score": 44,
+      "openHours": "18:00-23:30",
+      "images": ""
+    },
+    {
+      "id": 15,
+      "typeId": 9,
+      "name": "围炉桌游轰趴馆",
+      "area": "武林广场",
+      "address": "武林广场·北街 4 层",
+      "x": 120.1631,
+      "y": 30.2753,
+      "avgPrice": 88,
+      "sold": 519,
+      "comments": 143,
+      "score": 45,
+      "openHours": "12:00-23:00",
+      "images": ""
+    }
+  ],
+  "blogs": [
+    {
+      "id": 4,
+      "shopId": 4,
+      "name": "晚餐编辑部",
+      "title": "花园里的战斧牛排，趁天还没黑入座",
+      "content": "我们约在乐堤港吃晚饭，最早到的朋友挑了靠窗的位子。六点多，玻璃上还能看见天光。等端上那块大木板，窗外已经暗了，倒是盘边的小番茄让烛光映得透亮。\n\n三个人点一份战斧牛排，先分边缘焦香的几片。中间留着慢慢切，第一口只蘸粗盐，第二口试黑椒汁。意外先空盘的是那碗酸甜的生菜沙拉。\n\n如果为花园来，傍晚比夜里更合适。花架旁的小桌刚够放两只杯子，朋友聚餐想多点几道菜，选里侧长桌会从容些。",
+      "images": "/imgs/blogs/10/7/7e97f47d-eb49-4dc9-a583-95faa7aed287.jpg,/imgs/blogs/2/6/b0756279-65da-4f2d-b62a-33f74b06454a.jpg,/imgs/blogs/1/2/4a7b496b-2a08-4af7-aa95-df2c3bd0ef97.jpg,/imgs/blogs/7/14/4771fefb-1a87-4252-816c-9f7ec41ffa4a.jpg",
+      "liked": 128,
+      "createTime": "2026-05-16T19:40:00"
+    },
+    {
+      "id": 5,
+      "shopId": 1,
+      "name": "午间编辑部",
+      "title": "在大关，给一碗黯然销魂饭留十分钟",
+      "content": "刚过十二点，103茶餐厅的窗边只剩两个座位。饭端上来，叉烧压在两颗煎蛋下面，焦边还脆，米饭上已经有一小圈酱汁。\n\n先吃一片原味叉烧，再把一颗蛋黄戳开，拌进左半边的饭里。右半边先留着，最后几口拿来配烧鹅。两个人分一份西多士，外层烤得金黄，正好拿无糖冻柠茶收尾。\n\n午休时间短，点一碗饭就够。想把港式茶餐厅里的几样小吃都尝一遍，还是等周末多约两个朋友吧。",
+      "images": "/imgs/blogs/11/12/8b37d208-9414-4e78-b065-9199647bb3e3.jpg,/imgs/blogs/9/12/ac2ce2fb-0605-4f14-82cc-c962b8c86688.jpg,/imgs/blogs/4/1/fa74a6d6-3026-4cb7-b0b6-35abb1e52d11.jpg,/imgs/blogs/15/9/cea51d9b-ac15-49f6-b9f1-9cf81e9b9c85.jpg",
+      "liked": 97,
+      "createTime": "2026-06-04T13:15:00"
+    },
+    {
+      "id": 6,
+      "shopId": 10,
+      "name": "周末编辑部",
+      "title": "去良渚骑马，听一圈马蹄声",
+      "content": "沿着木栅栏走到尽头，城市的声音忽然小了。远处的山还是灰蓝色，马场里一匹栗色马慢慢踱过来，鼻尖沾着一点草屑。\n\n第一圈只顾着看脚下。第二圈才发现转过弯能看见一整片草坡，马蹄落在沙地上，四下一组，听久了连呼吸都跟着慢下来。\n\n我们把半天只留给了这一件事。下马后又在围栏边坐了好一会儿，等云影从山脚一路移到面前，才想起来拍照。",
+      "images": "/imgs/blogs/riding.svg",
+      "liked": 84,
+      "createTime": "2026-05-31T11:20:00"
+    }
+  ],
+  "vouchers": [
+    {
+      "id": 1,
+      "shopId": 1,
+      "title": "50元代金券",
+      "subTitle": "周一至周日通用",
+      "rules": "仅限堂食\n每桌限用一张，不与其他优惠同享\n仅供演示，无法购买或核销",
+      "payValue": 4750,
+      "actualValue": 5000,
+      "type": 0
+    },
+    {
+      "id": 2,
+      "shopId": 2,
+      "title": "100元双人餐代金券",
+      "subTitle": "工作日午市",
+      "rules": "仅限周一至周五 11:00-14:00 堂食\n不含酒水，每桌限用一张\n仅供演示，无法购买或核销",
+      "payValue": 8800,
+      "actualValue": 10000,
+      "type": 0
+    },
+    {
+      "id": 3,
+      "shopId": 4,
+      "title": "200元晚餐代金券",
+      "subTitle": "周一至周四晚市",
+      "rules": "周一至周四 17:00 后堂食可用\n每桌限用一张，节假日除外\n仅供演示，无法购买或核销",
+      "payValue": 17800,
+      "actualValue": 20000,
+      "type": 0
+    }
+  ]
+}
