@@ -1,5 +1,7 @@
 """Functional check against the disposable Compose stack started by dining-check.yml."""
+import argparse
 import json
+import os
 import subprocess
 import time
 import uuid
@@ -7,7 +9,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-API = "http://localhost:8080/api/"
+BASE = "http://localhost:" + os.getenv("DINING_TEST_PORT", "8080")
+API = BASE + "/api/"
 
 
 def request(path, token="", body=None, method=None):
@@ -41,14 +44,18 @@ def login(phone):
 
 
 def main():
-    with urlopen("http://localhost:8080/dining.html", timeout=10) as page:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--browser", action="store_true", help="Also exercise the order history in Chromium")
+    args = parser.parse_args()
+    with urlopen(BASE + "/dining.html", timeout=10) as page:
         assert "门店点餐" in page.read().decode()
-    try:
-        request("dining/shops/1/menu")
-    except HTTPError as exc:
-        assert exc.code == 401
-    else:
-        raise AssertionError("menu should require login")
+    for endpoint in ("dining/shops/1/menu", "dining/orders"):
+        try:
+            request(endpoint)
+        except HTTPError as exc:
+            assert exc.code == 401
+        else:
+            raise AssertionError(endpoint + " should require login")
     user, other = login("13800007801"), login("13800007802")
     assert ok(request("dining/shops/1/menu", user))
     form = {"requestId": str(uuid.uuid4()), "shopId": 1, "mode": "DELIVERY", "destination": "演示地址",
@@ -81,6 +88,19 @@ def main():
     assert rejected["status"] == "REJECTED"
     assert stock_snapshot() == ["100", "80"], "partial reservation after rejection"
 
+    first = ok(request("dining/orders?limit=1", user))
+    assert first["nextCursor"] == first["orders"][0]["id"]
+    next_page = "dining/orders?" + urlencode({"limit": 1, "cursor": first["nextCursor"]})
+    second = ok(request(next_page, user))
+    assert not second.get("nextCursor")
+    assert {row["id"] for row in first["orders"] + second["orders"]} == {order["id"], rejected["id"]}
+    assert not request(next_page, other)["success"]
+    assert not ok(request("dining/orders", other))["orders"]
+    cancelled = ok(request("dining/orders?status=CANCELLED", user))["orders"]
+    assert len(cancelled) == 1 and cancelled[0]["id"] == order["id"]
+    assert "destination" not in cancelled[0] and cancelled[0]["mode"] == "DELIVERY"
+    assert cancelled[0]["items"] == order["items"] and cancelled[0]["total_cents"] == 5800
+
     query = "dining/support/search?" + urlencode({"shopId": 1, "query": "取消政策"})
     until(lambda: ok(request(query, user))["strategy"] == "bm25+dense+rrf+rerank", "Qdrant index not ready")
     assert chat("取消政策")["references"]
@@ -93,6 +113,10 @@ def main():
     booking = ok(request(confirm, user, method="POST"))
     assert ok(request(confirm, user, method="POST"))["id"] == booking["id"]
     print("Dining HTTP, RocketMQ, MySQL, Redis, Qdrant and model-API fixture checks passed.")
+    if args.browser:
+        from dining_browser import check_history
+
+        check_history(BASE, login("13800007803"))
 
 
 if __name__ == "__main__":

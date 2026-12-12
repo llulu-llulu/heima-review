@@ -1,5 +1,9 @@
 package com.hmdp.dining;
 
+import com.hmdp.config.WebExceptionAdvice;
+import com.hmdp.dto.UserDTO;
+import com.hmdp.utils.UserHolder;
+import com.hmdp.utils.loginIntercepter;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.core.io.ClassPathResource;
@@ -8,11 +12,16 @@ import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 public class DiningOrderFlowTest {
     private JdbcTemplate db;
@@ -45,6 +54,114 @@ public class DiningOrderFlowTest {
     private void run(Runnable call) { tx.executeWithoutResult(s->call.run()); }
     private int stock() { return db.queryForObject("SELECT stock FROM dining_sku WHERE id=101",Integer.class); }
     private String status(String id) { return orders.get(7,id).get("status").toString(); }
+
+    private MockMvc orderApi() {
+        return MockMvcBuilders.standaloneSetup(new DiningController(orders, mock(DiningCatalog.class)))
+                .setControllerAdvice(new WebExceptionAdvice())
+                .addInterceptors(new loginIntercepter()).build();
+    }
+
+    private ResultActions history(MockMvc api, long user, String query) throws Exception {
+        UserHolder.saveUser(new UserDTO(user, null, null));
+        try {
+            return api.perform(get("/dining/orders" + query));
+        } finally {
+            UserHolder.removeUser();
+        }
+    }
+
+    @Test public void historyReturnsOnlyMySummariesAndUsesOriginalMenuSnapshots() throws Exception {
+        String first = submit(request());
+        tx.execute(s -> orders.submit(8, request()));
+        db.update("UPDATE dining_sku SET name='revised',price_cents=9000 WHERE id=101");
+        db.update("INSERT INTO dining_sku VALUES(201,2,'tea','',600,8,1)");
+        DiningRequest delivery = request();
+        delivery.requestId = "delivery";
+        delivery.shopId = 2L;
+        delivery.mode = "DELIVERY";
+        delivery.destination = "private address";
+        delivery.items = List.of(delivery.items.get(0));
+        delivery.items.get(0).skuId = 201;
+        String second = submit(delivery);
+        db.update("UPDATE dining_order SET created_at='2025-01-01 12:00:00' WHERE id=?", first);
+        db.update("UPDATE dining_order SET created_at='2025-01-01 12:01:00' WHERE id=?", second);
+
+        history(orderApi(), 7, "?userId=8")
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.orders.length()").value(2))
+                .andExpect(jsonPath("$.data.orders[0].id").value(second))
+                .andExpect(jsonPath("$.data.orders[0].created_at").value("2025-01-01T12:01:00"))
+                .andExpect(jsonPath("$.data.orders[0].shop_id").value(2))
+                .andExpect(jsonPath("$.data.orders[0].mode").value("DELIVERY"))
+                .andExpect(jsonPath("$.data.orders[0].destination").doesNotExist())
+                .andExpect(jsonPath("$.data.orders[0].request_hash").doesNotExist())
+                .andExpect(jsonPath("$.data.orders[0].items.length()").value(1))
+                .andExpect(jsonPath("$.data.orders[0].items[0].name").value("tea"))
+                .andExpect(jsonPath("$.data.orders[1].id").value(first))
+                .andExpect(jsonPath("$.data.orders[1].total_cents").value(4800))
+                .andExpect(jsonPath("$.data.orders[1].items[0].name").value("rice"))
+                .andExpect(jsonPath("$.data.orders[1].items[0].unit_cents").value(1800))
+                .andExpect(jsonPath("$.data.orders[1].items[1].sku_id").value(102))
+                .andExpect(jsonPath("$.data.nextCursor").doesNotExist());
+    }
+
+    @Test public void historyContinuesPastTiesEvenIfTheAnchorChangesStatus() throws Exception {
+        MockMvc api = orderApi();
+        DiningRequest form = request();
+        String older = submit(form);
+        db.update("UPDATE dining_order SET created_at='2025-01-01 11:00:00' WHERE id=?", older);
+        form.requestId = "second";
+        String a = submit(form);
+        form.requestId = "third";
+        String b = submit(form);
+        db.update("UPDATE dining_order SET created_at='2025-01-01 12:00:00' WHERE id IN (?,?)", a, b);
+        String anchor = Collections.max(List.of(a, b));
+        String remaining = Collections.min(List.of(a, b));
+        history(api, 7, "?status=ACCEPTED&limit=1")
+                .andExpect(jsonPath("$.data.orders.length()").value(1))
+                .andExpect(jsonPath("$.data.orders[0].id").value(anchor))
+                .andExpect(jsonPath("$.data.nextCursor").value(anchor));
+        run(() -> orders.change(7, anchor, false));
+        form.requestId = "newer";
+        db.update("UPDATE dining_order SET created_at='2025-01-01 12:01:00' WHERE id=?", submit(form));
+        history(api, 7, "?status=ACCEPTED&limit=2&cursor=" + anchor)
+                .andExpect(jsonPath("$.data.orders[0].id").value(remaining))
+                .andExpect(jsonPath("$.data.orders[1].id").value(older))
+                .andExpect(jsonPath("$.data.nextCursor").doesNotExist());
+        history(api, 7, "?status=CANCELLED")
+                .andExpect(jsonPath("$.data.orders.length()").value(1))
+                .andExpect(jsonPath("$.data.orders[0].id").value(anchor));
+    }
+
+    @Test public void historyRequiresLoginAndRejectsInvalidFiltersAndForeignCursors() throws Exception {
+        MockMvc api = orderApi();
+        assertEquals(401, api.perform(get("/dining/orders")).andReturn().getResponse().getStatus());
+        String id = submit(request());
+        history(api, 8, "").andExpect(jsonPath("$.data.orders").isEmpty())
+                .andExpect(jsonPath("$.data.nextCursor").doesNotExist());
+        for (String cursor : List.of(id, UUID.randomUUID().toString(), "invalid")) {
+            history(api, 8, "?cursor=" + cursor).andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.errorMsg").value("无效的订单游标"))
+                    .andExpect(jsonPath("$.data").doesNotExist());
+        }
+        for (String filter : List.of("limit=0", "limit=51", "limit=-1", "limit=invalid", "status=UNKNOWN")) {
+            history(api, 7, "?" + filter).andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.data").doesNotExist());
+        }
+    }
+
+    @Test public void historyUsesTenAsDefaultAndAcceptsTheMaximumLimit() throws Exception {
+        MockMvc api = orderApi();
+        DiningRequest form = request();
+        for (int i = 0; i < 11; i++) {
+            form.requestId = "checkout-" + i;
+            submit(form);
+        }
+        history(api, 7, "").andExpect(jsonPath("$.data.orders.length()").value(10))
+                .andExpect(jsonPath("$.data.nextCursor").isString());
+        history(api, 7, "?limit=50").andExpect(jsonPath("$.data.orders.length()").value(11))
+                .andExpect(jsonPath("$.data.nextCursor").doesNotExist());
+    }
 
     @Test public void replayAndCancellationRestoreStockExactlyOnce() {
         DiningRequest form=request();

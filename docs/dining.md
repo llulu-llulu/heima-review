@@ -1,97 +1,164 @@
 # 餐饮点餐与门店客服
 
-代码沿用黑马点评的登录、门店和 Spring Boot 应用。点餐支持单店多 SKU，堂食保存桌号，外卖保存配送地址快照。订单金额来自服务端价格快照，单位为分。当前支付入口用于本地模拟，配送记录到地址，未连接真实支付渠道或骑手平台。
+从[架构图与本地登录](../README.md)开始。点餐页位于 [nginx/dining.html](../nginx/dining.html)，交互逻辑位于 [nginx/dining.js](../nginx/dining.js)。每单限一家门店，支持多种菜品。金额由服务端根据下单时的单价计算，单位为分。外卖保存配送地址快照，堂食保存桌号。当前版本仅模拟支付，尚未接入实际配送。
 
 ## 启动和体验
 
-在仓库根目录执行 `docker compose up -d --build`。打开 `http://localhost:8080/dining.html`，使用原项目账号登录后回到点餐页。门店 1 有两道示例菜、配送和退款规则、标明来源为示例的问答，以及一个次日预约时段。启动时会在现有数据库上创建餐饮表；初始化脚本重跑保留现有库存和订单。
+首次使用空数据卷时，MySQL 容器会导入点评基础数据。应用启动时执行 [dining.sql](../hm-dianping/src/main/resources/db/dining.sql)，建表并补充门店 1 的示例菜单、配送规则、退款规则、问答和次日 18 点的预约时段。重复启动会保留现有库存和订单。
 
-| 配置 | 用途 |
-|---|---|
-| `DINING_DEMO_PAYMENT=true` | 开放本地模拟支付。默认关闭。 |
-| `DASHSCOPE_API_KEY` | Docker Compose 将环境中的百炼密钥传入应用。 |
-| `DASHSCOPE_HOST` | 可按百炼地域或工作空间设置服务地址。 |
-| `DINING_AI_MODEL` | 支持工具调用的聊天模型，默认为 qwen-plus。 |
-| `DINING_RETRIEVAL_MODE` | `auto` 默认全量重排，`adaptive` 根据两路首选是否一致跳过重排，`budgeted` 按剩余时间尝试重排，`hybrid-budgeted` 直接返回 RRF 排序。两种限时策略最多等待向量服务响应 620 ms，向量链路 I/O 失败时回退到 BM25。 |
-| `DINING_INDEX_ENABLED=true` | 启动后台文档向量化，调用百炼会产生模型用量。 |
-| `DINING_TRANSPORT` | Compose 配置为 rocketmq。直接运行 Java 时默认 local，通过同一个事件表执行履约。设置 sync 可在请求内完成建单。 |
-
-启用百炼并打开索引开关后，重新执行 `docker compose up -d app`。后台将新增或变更的文档写入 Qdrant。未配置模型时仍可点餐、取消和使用关键词检索。修改示例菜品需在 `dining_manager` 中明确授权用户和门店；普通用户只能读取菜单。
-
-限时策略共用每实例最多 16 个工作线程的执行池。池满、向量调用超时、上游限流或返回 5xx 时，检索会回退到 BM25。在启用了百炼索引的临时评测环境中运行 `python scripts/bench/rag.py --concurrency-sweep`，可复跑并发阶梯并获取逐题结果。[并发验收与实测边界](dining-release-validation.md#单实例并发降级与恢复)
-
-有大量相同问法时可选 `DINING_RETRIEVAL_MODE=hybrid-budgeted-cached`。该模式复用门店内相同查询的向量，仍检索当前文档。测试环境使用 `python scripts/bench/rag.py --cache-sweep` 对比预热缓存前后。[向量缓存对照](dining-release-validation.md#重复查询的向量缓存)
+| 环境变量 | 用途 |
+| --- | --- |
+| `DINING_DEMO_PAYMENT=true` | 开启本地模拟支付，默认关闭。 |
+| `DASHSCOPE_API_KEY`、`DASHSCOPE_HOST` | Compose 将密钥和服务地址传给应用。直接启动 Java 时使用 `DINING_AI_KEY`、`DINING_AI_HOST`。 |
+| `DINING_AI_MODEL` | 支持工具调用的聊天模型，默认为 `qwen-plus`。 |
+| `DINING_INDEX_ENABLED=true` | 启用后台向量索引，需配置百炼和 Qdrant。索引、模型对话及在线检索均可能产生用量。 |
+| `DINING_RETRIEVAL_MODE` | 默认 `auto`。无密钥时只做本地关键词检索。具体策略见[客服数据流](#客服数据流)。 |
+| `DINING_TRANSPORT` | Compose 文件指定 `rocketmq`。直接启动 Java 时默认 `local`，由定时任务消费事件表。设置 `sync` 可在请求内建单。 |
 
 ### 演示路径
 
-可按三分钟演示顺序展示堂食、外卖和客服引用，并对照故障和压测证据。[演示与面试说明](dining-demo-interview.md)
+开启模拟支付后启动完整服务。若已在运行，重新创建 `app` 容器即可应用配置变更。密钥只在本机环境中设置，避免写入仓库。
 
-1. 在本地临时环境启动前，将 `DINING_DEMO_PAYMENT` 设为 `true`。在点餐页用右上角入口登录，测试手机号可使用 `13800007801`。点击发送验证码后再运行 Redis 查询命令。
-2. 打开门店 1 菜单。先选堂食，填写桌号并提交。刷新订单进入待支付后，点模拟支付并复制订单号。有百炼配置时，向客服输入「查询订单」及复制的订单号。
-3. 再下一笔外卖单，填写示例配送地址。进入待支付后取消，检查订单状态变为已取消。预约演示先请求可约时段，选择次日示例时段，再于界面确认。
+```sh
+# POSIX shell
+DINING_DEMO_PAYMENT=true docker compose up -d --build --wait --wait-timeout 240
+```
 
 ```powershell
+# PowerShell
 $env:DINING_DEMO_PAYMENT = 'true'
-docker compose up -d --build
-docker compose exec -T redis redis-cli GET login:code:13800007801
+docker compose up -d --build --wait --wait-timeout 240
 ```
+
+1. 按 [README 登录步骤](../README.md#在本地下一笔外卖单)进入点餐页。登录令牌保存在当前标签页的 `sessionStorage`。如遇 HTTP 401，在同一标签页重新登录。
+2. 打开门店 1，先下堂食单并填写桌号。查询至待支付，点击“模拟支付”。再下一笔外卖单，填写示例配送地址，待支付后取消。
+3. 进入“我的订单”，分别筛选已支付和已取消，再查看全部订单。选择历史记录可重新查询详情，无需保存订单号。菜单切换门店后，订单历史仍覆盖本人所有门店。
+4. 未配置模型时，可搜索“取消”查看退款政策和文档 ID。已配置百炼时，可向客服发送“查询订单”及本人订单号。演示预约时先询问可用时段，选定时间和人数后，在页面确认预约。
+
+完整演示和历史压测数据见[演示与面试说明](dining-demo-interview.md)。
 
 ## HTTP 入口
 
-Nginx 使用 `/api` 前缀，后端直连使用表内路径。所有餐饮接口沿用项目的 `authorization` 登录请求头。
+通过 Nginx 请求时在表中路径前加 `/api`，如 `http://localhost:8080/api/dining/orders`。直连 Spring Boot 使用 `http://localhost:8081/dining/orders`。所有餐饮接口都要求 `authorization` 请求头，值为登录接口返回的原始令牌。业务失败时检查 `success` 和 `errorMsg`。
 
 | 请求 | 功能 |
-|---|---|
-| GET /dining/shops/1/menu | 查询门店菜单 |
-| PUT /dining/shops/1/menu/101 | 更新菜名、说明、价格、上架状态，提交后通知各实例清缓存 |
-| POST /dining/orders | 提交订单并返回订单 ID、状态和行项目 |
-| GET /dining/orders/{id} | 查询本人的订单 |
-| POST /dining/orders/{id}/pay 或 /cancel | 模拟支付或取消 |
-| GET /dining/support/search?shopId=1&query=退款 | 检索本店文档，返回来源 ID 和实际使用的检索策略 |
-| POST /dining/support/chat | 传入 shopId、sessionId 和 question |
-| POST /dining/support/reservations/{token}/confirm | 当前登录用户确认预约后扣减余位 |
+| --- | --- |
+| `GET /dining/shops/1/menu` | 查询门店的上架菜单 |
+| `PUT /dining/shops/1/menu/101` | 修改菜名、说明、价格及上架状态。需在 `dining_manager` 授予对应门店的管理权限 |
+| `POST /dining/orders` | 提交单店订单，返回订单 ID、状态和明细 |
+| `GET /dining/orders` | 分页查询本人订单，可按状态筛选 |
+| `GET /dining/orders/{id}` | 查询本人订单详情，包括配送地址或桌号与到期时间 |
+| `POST /dining/orders/{id}/pay` | 模拟支付未过期的待支付订单 |
+| `POST /dining/orders/{id}/cancel` | 取消已受理、已预留或待支付的订单 |
+| `GET /dining/support/search?shopId=1&query=退款` | 搜索当前门店，返回来源 ID 与实际检索策略 |
+| `POST /dining/support/chat` | 传入 `shopId`、`sessionId` 和 `question`，获得回答、引用和待确认预约 |
+| `POST /dining/support/reservations/{token}/confirm` | 确认本人的预约提案并扣减座位 |
 
-下单示例
+### 提交外卖订单
+
+以下请求体使用初始菜单，合计 `5800` 分。改为堂食时将 `mode` 设为 `DINE_IN`，并用桌号替换 `destination`。
 
 ```json
-{"requestId":"lunch-001","shopId":1,"mode":"DINE_IN","destination":"A12","items":[{"skuId":101,"quantity":2},{"skuId":102,"quantity":1}]}
+{
+  "requestId": "lunch-001",
+  "shopId": 1,
+  "mode": "DELIVERY",
+  "destination": "示例园区 1 号楼前台",
+  "items": [{"skuId": 101, "quantity": 2}, {"skuId": 102, "quantity": 1}]
+}
 ```
 
-相同账号重试同一请求编号时返回原单。相同编号更换菜品、桌号或地址会返回冲突。外卖使用 `DELIVERY` 和配送地址。
+- 每次新下单使用新 `requestId`，允许 1 至 64 位英文字母、数字、下划线和连字符。相同账号重试相同内容与编号会返回原单。复用编号修改门店、就餐方式、桌号或地址、菜品或数量时，服务端拒绝请求。
+- 每单可提交 1 至 50 个明细项，同一菜品合并后限 1 至 99 份。客户端只提交编号与数量，价格以服务端快照为准。
+- 异步建单时，提交成功后可能仍在预留阶段。点餐页每隔 2 秒自动查询当前订单，最多重试 6 次。切换订单或修改订单号会停止旧订单的自动查询。仍在处理时可手动查询，进入 `PENDING_PAYMENT` 后才可模拟支付。
+
+### 查询我的订单
+
+服务端按登录身份查询本人在所有门店的订单。结果按创建时间倒序，同一秒按订单 ID 倒序。列表保留下单时的价格、菜名和数量，省略配送地址和桌号。选择订单后可通过详情接口读取这些信息。
+
+| 查询参数 | 可选值与行为 |
+| --- | --- |
+| `limit` | 每页 1 至 50 单，默认为 10 |
+| `status` | 省略时查询所有状态。支持 `ACCEPTED`、`RESERVED`、`PENDING_PAYMENT`、`PAID`、`CANCELLED`、`REJECTED` |
+| `cursor` | 首页省略。下一页传上次返回的 `data.nextCursor`，保留原筛选条件。缺少该字段时已到末页 |
+
+点餐页每次加载 5 单。`created_at` 使用数据库本地时间，格式为 `YYYY-MM-DDTHH:mm:ss`。
+
+先以 `GET /api/dining/orders?limit=1&status=PAID` 查询已支付订单。如果还有下一页，在相同路径后追加 `&cursor=<nextCursor>`。游标是本页最后一笔订单的 UUID，该订单状态发生变化后仍可继续翻页。切换筛选条件时从第一页重新查询。无效或属于其他用户的游标均会得到“无效的订单游标”。
+
+返回的 `data.orders` 为数组，每项包含 `id`、`shop_id`、`mode`、`status`、`total_cents`、`created_at` 和 `items`。每个明细项包含 `sku_id`、`name`、`unit_cents` 和 `quantity`。没有匹配记录时返回空数组。`created_at` 使用数据库当地时间，格式为 `2026-12-08T12:30:00`。
 
 ## 一致性和故障恢复
 
 ```mermaid
 flowchart TD
-    Reserve["订单意图与库存预留"] --> Outbox["MySQL outbox"]
-    Outbox --> Broker["RocketMQ 建单消息"]
-    Broker --> Pending["扣减库存，进入待支付"]
-    Pending --> Release["释放 Redis 预留"]
-    Pending --> Paid["支付完成"]
-    Pending --> Expired["延迟消息或扫描关闭超时单"]
-    Expired --> Restore["返还 MySQL 库存"]
+    Start["已受理 ACCEPTED"] -->|Redis 整单预留| Held["已预留 RESERVED"]
+    Start -->|库存不足| Rejected["已拒绝 REJECTED"]
+    Held -->|复核库存不足| Rejected
+    Held -->|MySQL 扣减成功| Pending["待支付<br/>PENDING_PAYMENT"]
+    Pending -->|到期前模拟支付| Paid["已支付 PAID"]
+    Start -->|取消或超时| Cancel["已取消 CANCELLED"]
+    Held -->|取消或超时| Cancel
+    Pending -->|取消或超时，返还库存| Cancel
+    classDef active fill:#e3f4eb,stroke:#478768,color:#173f30
+    classDef closed fill:#f3f5f6,stroke:#849b9b,color:#203738
+    class Start,Held,Pending active
+    class Rejected,Cancel closed
+    style Paid fill:#226548,stroke:#174834,color:#fff
 ```
 
-- MySQL 先保存可重放的订单意图和事件。库存预留在有序 SKU 行锁下取得数据库库存快照，通过 Lua 一次校验整单、登记各菜品的临时占用。Redis 存的是尚未结转的预留量。接口中断后调度器接续未完成的事件。
-- RocketMQ 消费方持有订单行锁，校验状态，完成所有 SKU 的条件扣减，原子转为待支付。数据库事务提交时登记释放 Redis 预留和发送延迟消息的事件。释放脚本按订单执行一次。
-- 创建订单的消息重复到达时检查当前状态。发送方保留失败事件并退避重试，消费方按 RocketMQ 的重试策略进入 `%DLQ%dining-fulfillment`。排查时可按订单 ID 对照 `dining_order`、`dining_line` 和 `dining_event`。死信重放前检查订单是否已超时。
-- 待支付订单到期后由延迟消息触发关闭，数据库定时扫描补处理超期订单。支付与取消锁定相同订单。已支付订单收到超时事件时保留已支付状态，已取消订单再次收到取消事件时保留现有库存。
-- 门店与菜单更新使用同事务失效事件；派发器先删 Redis，再广播清理 Caffeine。短 TTL 限制断线实例读取旧值的时间。带逻辑过期的热点门店缓存另设随机物理 TTL。
+- **接单与预留**。MySQL 在同一事务写入订单、菜品快照和 `RESERVE` 事件。预留时按 SKU 顺序加行锁获取库存快照，Lua 一次校验整单并登记临时占用。接口中断后调度器可接续处理。
+- **建单与释放**。Redis 预留成功后登记 `CREATE` 事件。Compose 中派发器发布到 RocketMQ 的 `DiningOrders` 主题。消费方锁定订单，校验状态和库存，整单扣减后进入待支付，同时登记 `EXPIRE` 和 `RELEASE` 事件。释放脚本按订单幂等撤销临时占用。
+- **重试与排查**。投递失败时事件留表并退避重试。消费失败超过重试次数后进入 `%DLQ%dining-fulfillment`。按订单 ID 对照 `dining_order`、`dining_line`、`dining_event`，重放前检查状态和到期时间。
+- **关闭订单**。下单起 30 分钟到期。延迟消息触发关单，定时任务每轮结束后间隔 15 秒扫描超期订单。支付、取消与关单锁定同一订单，只有待支付订单取消时才返还已扣减的 MySQL 库存。重复取消不会重复返还。
+- **更新菜单**。门店与菜单更新在同一事务写入缓存失效事件。派发器删除 Redis 缓存并广播清理 Caffeine，本地缓存 12 秒后过期。
 
 ## 客服数据流
 
-静态资料来自上架菜品与 `dining_knowledge`。以门店、资料来源和内容生成版本化文档 ID。查询仅在本店当前文档 ID 范围内召回。中文单字、双字和英文词项用于 BM25；百炼 text-embedding-v3 提供 1024 维向量。RRF 合并两个候选列表，qwen3-rerank 排序。检索返回实际使用的策略，云端不可用时可返回已有的召回结果。示例资料可替换为获得授权、已脱敏的历史问答。
+静态资料来自上架菜品与 `dining_knowledge`。门店、来源和内容共同决定文档 ID。检索只允许返回当前门店有效的文档。示例资料可替换为获得授权、已脱敏的历史问答。
 
-模型读取本次会话的上下文，将指代改写为独立查询后调用检索工具。查询订单由服务端绑定当前用户，只把状态、订单编号和金额交给模型。门店预约先返回包含时段和人数的待确认提案；确认时再次检查余位，在一个事务中创建预约和扣减座位。Redis 按用户、门店和会话保存限长历史，30 分钟过期。
+1. **召回**。BM25 使用中文单字、双字和英文词项。启用百炼并打开索引开关后，后台将新增或变更的文档用 `text-embedding-v3` 转为 1024 维向量，写入 Qdrant。检索时用 RRF 合并关键词与向量候选，按策略决定是否调用 `qwen3-rerank`。
+2. **对话与引用**。客服优先尝试按门店政策原文和菜价回答，其他问题交给模型调用工具。Redis 按用户、门店和会话保存最近 12 条消息，30 分钟过期。查单工具根据登录身份查询，只把状态、订单编号和金额交给模型。
+3. **预约**。工具先生成 5 分钟有效的待确认提案。当前用户确认后，服务端再次检查时段和余位，在同一事务中创建预约并扣减座位。
 
-门店可在 `dining_knowledge` 使用明确的政策标题，例如 `漏送退款。` 后接规则正文，对应 `kind=refund`。支持 `送错退款。`、`夜间配送。` 和 `包间。`，分别使用 `refund`、`delivery` 和 `faq`。服务端识别相应问法后按当前门店的记录原文回答，并附版本化文档 ID。不同日期规则适用条件不明时会追问。用户用完整菜名询价时，从在售菜单读取价格并引用对应的菜品文档。重复标题交给通用检索处理，原有自由文本知识仍能被检索。
+在 `dining_knowledge` 中使用明确的政策标题，例如 `漏送退款。` 后接正文，对应 `kind=refund`。也支持 `送错退款。`、`夜间配送。` 和 `包间。`，分别使用 `refund`、`delivery` 和 `faq`。命中时返回本店规则并附文档 ID，日期条件不明确时追问。重复标题交给通用检索处理。询价时若完整菜名只匹配一道在售菜品，可直接返回菜单价与引用。
+
+### 检索策略
+
+| `DINING_RETRIEVAL_MODE` | 行为 |
+| --- | --- |
+| `bm25` / `dense` | 单独使用关键词或向量候选。无可用向量时保留关键词结果 |
+| `hybrid` / `auto` / `rerank` | `hybrid` 返回 RRF 排序。其余两种在双路召回后尝试全量重排 |
+| `adaptive` / `budgeted` | 两路首选一致时跳过重排。`budgeted` 另按剩余时间限制重排 |
+| `hybrid-budgeted` / `hybrid-budgeted-cached` | 限时向量召回后直接返回 RRF 排序。后者在同一门店复用相同查询的向量，仍检索当前文档 |
+
+三种限时策略共用每实例最多 16 个工作线程的执行池，向量生成最多等待 620 毫秒。该限制不包含后续 Qdrant 查询。向量服务超时、限流或不可用时保留 BM25 结果，重排失败时保留融合结果。检查响应的 `strategy`、`stageMs` 和 `retrievalFailure` 区分实际路径。
 
 ## 开发验证
 
-收尾验证覆盖 Broker 故障、死信重放、双实例缓存失效、客服政策引用和三轮百炼检索。报告附带 GitHub Actions 记录与原始附件。[发布验证报告](dining-release-validation.md)
+[功能检查工作流](../.github/workflows/dining-check.yml)先用 JDK 11、Maven 运行后端测试并构建 JAR，再启动临时容器。订单测试使用 H2 的 MySQL 兼容模式和模拟的 Redis 脚本结果。仅做单元测试可运行 `mvn -f hm-dianping/pom.xml test`。
 
-GitHub Actions 另起临时 Compose 环境运行 `scripts/dining-smoke.py`。该用例访问 Nginx 和 Spring Boot 的正式 HTTP 入口，经过真实 MySQL、Redis、RocketMQ 和 Qdrant。百炼使用确定性的 HTTP 测试服务，验证请求格式、引用和工具调用，避免产生云端用量。该脚本依赖全新的示例库存，只用于临时环境。
+完整 HTTP 验证需要 Docker Compose v2、Python 3、Node.js 及**全新、独立的测试环境**。脚本假定初始库存为 100 和 80，且会写入订单与预约。测试栈共用默认端口和固定容器名，先在原开发环境运行 `docker compose down` 停止服务并保留数据卷。以下命令在仓库根目录的 POSIX shell 中执行，每次用独立项目名创建新卷。测试配置用本地 HTTP 服务模拟百炼，无需云端密钥。
 
-`mvn -f hm-dianping/pom.xml test` 运行回归测试。订单单元测试使用 H2 MySQL 模式和模拟的 Redis 脚本返回值。独立压测在 Docker 中启动 MySQL、Redis 和 RocketMQ，记录客户端下单耗时并核对每种菜品的库存。缓存命中、订单对账及 200 题检索基线见[本轮实测报告](dining-benchmark-2026-12-08.md)。
+```sh
+(
+  set -e
+  mvn -B -f hm-dianping/pom.xml verify
+  node --check nginx/dining.js
+  docker compose config --quiet
+  export COMPOSE_PROJECT_NAME="dining-check-$(date +%s)"
+  trap 'docker compose -f docker-compose.yml -f scripts/dining-ci.compose.yml down' EXIT
+  docker compose -f docker-compose.yml -f scripts/dining-ci.compose.yml up -d --build --wait --wait-timeout 240
+  python3 scripts/dining-smoke.py
+)
+```
+
+[冒烟脚本](../scripts/dining-smoke.py)通过 Nginx 调用后端，使用真实 MySQL、Redis、RocketMQ 和 Qdrant。测试栈的 `Dockerfile.ci` 直接复制本机打包的 JAR，更改 Java 代码后需重新执行 `verify`。子 Shell 退出时会停止测试服务，保留测试卷供排查。
+
+如需一并验证页面，先用 `python3 -m pip install playwright` 与 `python3 -m playwright install chromium` 准备浏览器。将上述子 Shell 中的测试命令替换为 `python3 scripts/dining-smoke.py --browser`。脚本使用另一个测试账号下单并取消 6 次，在 390 和 1200 像素宽度下检查自动查单、详情、状态筛选、翻页和空列表。可用 `CHROMIUM_PATH` 指向已安装的 Chromium。若通过 Compose 覆盖了 Nginx 的宿主机端口，设置 `DINING_TEST_PORT` 与之匹配。
+
+- [发布验证报告](dining-release-validation.md)记录 Broker 故障、死信重放、双实例缓存失效和跨门店多轮引用测试。
+- [交易与检索基线](dining-benchmark-2026-12-08.md)列出测试环境、库存对账及 200 题检索结果。
+- 复跑[并发降级](dining-release-validation.md#单实例并发降级与恢复)或[向量缓存对照](dining-release-validation.md#重复查询的向量缓存)时，按[检索评测工作流](../.github/workflows/dining-rag-eval.yml)准备独立评测栈、依赖和百炼配置。分别运行 `python3 scripts/bench/rag.py --concurrency-sweep` 或 `python3 scripts/bench/rag.py --cache-sweep`，每次使用新测试数据卷。
 
 设计参考采用 [DineFlow-AI](https://github.com/du-labs1/DineFlow-AI) 的餐饮助手业务边界，以及 [macrozheng/mall 的订单服务](https://github.com/macrozheng/mall/blob/master/mall-portal/src/main/java/com/macro/mall/portal/service/impl/OmsPortalOrderServiceImpl.java) 的超时关单与库存处理场景。

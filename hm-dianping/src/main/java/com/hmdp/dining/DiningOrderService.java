@@ -15,6 +15,8 @@ import java.util.*;
 
 @Service
 public class DiningOrderService {
+    private static final Set<String> HISTORY_STATUSES = Set.of(
+            "ACCEPTED", "RESERVED", "PENDING_PAYMENT", "PAID", "CANCELLED", "REJECTED");
     private final JdbcTemplate db;
     private final StringRedisTemplate redis;
     private final DefaultRedisScript<Long> reserve = script("reserve");
@@ -168,6 +170,55 @@ public class DiningOrderService {
         Map<String,Object> order = rows.get(0);
         order.put("items",lines(id));
         return order;
+    }
+
+    @Transactional(readOnly=true)
+    public Map<String,Object> history(long user, String status, String cursor, int limit) {
+        if (limit < 1 || limit > 50) throw new IllegalArgumentException("每页订单数应在 1 至 50 之间");
+        if (status != null && !HISTORY_STATUSES.contains(status)) throw new IllegalArgumentException("无效的订单状态");
+
+        // DATETIME is a database-local wall time. Avoid JDBC/JVM timezone conversion for both display and paging.
+        String sql = "SELECT id,shop_id,mode,status,total_cents," +
+                "REPLACE(CAST(created_at AS CHAR(19)),' ','T') AS created_at FROM dining_order WHERE user_id=?";
+        List<Object> args = new ArrayList<>();
+        args.add(user);
+        if (status != null) {
+            sql += " AND status=?";
+            args.add(status);
+        }
+        if (cursor != null) {
+            // The anchor still works if the order was paid or cancelled between pages.
+            if (!cursor.matches("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"))
+                throw new IllegalArgumentException("无效的订单游标");
+            List<String> anchors = db.queryForList(
+                    "SELECT CAST(created_at AS CHAR(19)) FROM dining_order WHERE user_id=? AND id=?", String.class, user, cursor);
+            if (anchors.isEmpty()) throw new IllegalArgumentException("无效的订单游标");
+            sql += " AND (created_at < ? OR (created_at = ? AND id < ?))";
+            Collections.addAll(args, anchors.get(0), anchors.get(0), cursor);
+        }
+        args.add(limit + 1);
+        List<Map<String,Object>> rows = db.queryForList(
+                sql + " ORDER BY dining_order.created_at DESC,id DESC LIMIT ?", args.toArray());
+        boolean hasMore = rows.size() > limit;
+        if (hasMore) rows.remove(limit);
+        if (!rows.isEmpty()) attachItems(rows);
+        return hasMore ? Map.of("orders", rows, "nextCursor", rows.get(limit - 1).get("id")) : Map.of("orders", rows);
+    }
+
+    private void attachItems(List<Map<String,Object>> rows) {
+        Map<String,List<Map<String,Object>>> byOrder = new HashMap<>();
+        for (Map<String,Object> row : rows) {
+            List<Map<String,Object>> items = new ArrayList<>();
+            byOrder.put((String) row.get("id"), items);
+            row.put("items", items);
+        }
+        String placeholders = String.join(",", Collections.nCopies(rows.size(), "?"));
+        List<Map<String,Object>> items = db.queryForList(
+                "SELECT order_id,sku_id,name,unit_cents,quantity FROM dining_line " +
+                "WHERE order_id IN (" + placeholders + ") ORDER BY order_id,sku_id", byOrder.keySet().toArray());
+        for (Map<String,Object> item : items) {
+            byOrder.get(item.remove("order_id")).add(item);
+        }
     }
 
     @Transactional

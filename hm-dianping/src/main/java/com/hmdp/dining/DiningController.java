@@ -41,6 +41,19 @@ public class DiningController {
     @GetMapping("/orders/{id}")
     public Result get(@PathVariable String id) { return Result.ok(orders.get(UserHolder.getUser().getId(),id)); }
 
+    @GetMapping("/orders")
+    public Result history(@RequestParam(required=false) String status,
+                          @RequestParam(required=false) String cursor,
+                          @RequestParam(defaultValue="10") String limit) {
+        int size;
+        try {
+            size = Integer.parseInt(limit);
+        } catch (NumberFormatException e) {
+            return Result.fail("每页订单数必须是整数");
+        }
+        return Result.ok(orders.history(UserHolder.getUser().getId(), status, cursor, size));
+    }
+
     @PostMapping("/orders/{id}/pay")
     public Result pay(@PathVariable String id) {
         if (!demoPayment) return Result.fail("模拟支付未启用");
