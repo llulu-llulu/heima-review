@@ -37,7 +37,7 @@ jobs:
         run: |
           echo "HMDP_DB_PASSWORD=$(openssl rand -hex 24)" > .env
           docker compose up --build -d --wait --wait-timeout 180
-      - run: python3 scripts/smoke.py
+      - run: python3 scripts/smoke.py --order
       - if: failure()
         run: docker compose ps -a && docker compose logs --tail 50 api web
       - if: always()

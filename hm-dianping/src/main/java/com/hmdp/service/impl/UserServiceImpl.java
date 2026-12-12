@@ -1,7 +1,5 @@
 package com.hmdp.service.impl;
 
-import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.bean.copier.CopyOptions;
 import cn.hutool.core.lang.UUID;
 import cn.hutool.core.util.RandomUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -77,14 +75,23 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         }
 
         String token = UUID.randomUUID().toString(true);
-        Map<String, Object> map = BeanUtil.beanToMap(user, new HashMap<>(),
-                CopyOptions.create()
-                        .setIgnoreNullValue(true)
-                        .setFieldValueEditor((fieldName, fieldValue) -> fieldValue.toString()));
+        Map<String, String> map = sessionFields(user);
         stringRedisTemplate.opsForHash().putAll(LOGIN_USER_KEY + token, map);
         stringRedisTemplate.expire(LOGIN_USER_KEY + token, LOGIN_USER_TTL, TimeUnit.MINUTES);
 
         return Result.ok(token);
+    }
+
+    static Map<String, String> sessionFields(User user) {
+        Map<String, String> fields = new HashMap<>();
+        fields.put("id", user.getId().toString());
+        if (user.getNickName() != null) {
+            fields.put("nickName", user.getNickName());
+        }
+        if (user.getIcon() != null) {
+            fields.put("icon", user.getIcon());
+        }
+        return fields;
     }
 
     @Override

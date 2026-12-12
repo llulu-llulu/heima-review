@@ -1,5 +1,7 @@
 """Check the local Compose demo with its seed data and Mock provider (Python 3)."""
+import argparse
 import json
+import time
 import subprocess
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -21,7 +23,40 @@ def call(path, data=None, token=None):
     return result.get("data")
 
 
+def check_order(token):
+    # Run only in a disposable environment. This creates a voucher and a real order.
+    voucher = call("/voucher/seckill", {
+        "shopId": 1, "title": "CI 秒杀测试", "payValue": 100, "actualValue": 200,
+        "type": 1, "stock": 2, "beginTime": "2020-01-01T00:00:00", "endTime": "2037-12-31T00:00:00",
+    }, token)
+    assert isinstance(voucher, int)
+    path = f"/voucher-order/seckill/{voucher}"
+    order = call(path, {}, token)
+    try:
+        call(path, {}, token)
+    except RuntimeError as error:
+        assert "不允许重复下单" in str(error)
+    else:
+        raise AssertionError("Duplicate order was accepted")
+    sql = (f"SELECT id, stock FROM tb_voucher_order JOIN tb_seckill_voucher USING(voucher_id) "
+           f"WHERE voucher_id={voucher}")
+    for _ in range(25):
+        rows = subprocess.check_output([
+            "docker", "compose", "exec", "-T", "mysql", "sh", "-c",
+            'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u"$MYSQL_USER" -BN "$MYSQL_DATABASE" -e "$1"', "sh", sql,
+        ], text=True).split()
+        if rows:
+            assert rows == [str(order), "1"], "Order ID, uniqueness or inventory mismatch"
+            print("OK: duplicate rejected, one matching order committed, stock decreased once")
+            return
+        time.sleep(0.4)
+    raise AssertionError("Accepted order did not reach MySQL")
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--order", action="store_true", help="create a voucher and order in a disposable demo")
+    args = parser.parse_args()
     for _ in range(3):
         shop = call("/shop/1")
         assert shop["name"] == "103茶餐厅"
@@ -45,6 +80,8 @@ def main():
     empty = call("/ai/shop/ask", {"question": "火星基地的优惠券"}, token)
     assert empty["needMoreInfo"] and not empty.get("references")
     print("OK: shop lookup, login, evidence ranking and empty retrieval")
+    if args.order:
+        check_order(token)
 
 
 if __name__ == "__main__":
