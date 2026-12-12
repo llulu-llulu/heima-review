@@ -26,13 +26,13 @@ jobs:
           cache: maven
       - run: mvn -q -f hm-dianping/pom.xml -DskipTests package
       - run: python3 -m pip install -q aiohttp==3.11.18
-      - name: Start the sample shop with live chat and local keyword search
+      - name: Start live chat with isolated keyword search and background indexing
         env:
           DASHSCOPE_API_KEY: ${{ secrets.DASHSCOPE_API_KEY || secrets.DINING_AI_KEY || secrets.BAILIAN_API_KEY || secrets.ALIYUN_BAILIAN_API_KEY }}
-          BENCH_INDEX: 'false'
+          BENCH_INDEX: 'true'
           DINING_RETRIEVAL_MODE: bm25
         run: |
           test -n "$DASHSCOPE_API_KEY" || { echo "::error::Missing Bailian API key"; exit 1; }
           docker compose -f docker-compose.yml -f scripts/bench/compose.yml up -d --build --wait --wait-timeout 240
-      - name: Check a refund answer and its shop-specific citation
+      - name: Validate ten support turns and three cross-shop retrieval cases
         run: python3 scripts/bench/dining_live.py

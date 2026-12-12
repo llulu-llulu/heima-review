@@ -6,6 +6,7 @@ import com.hmdp.dining.DiningCatalog;
 import com.hmdp.dining.DiningOrderService;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import java.time.Duration;
@@ -20,6 +21,8 @@ public class DiningAssistant {
     private final ObjectMapper json;
     private final StringRedisTemplate redis;
     private final RedissonClient locks;
+    @Value("${dining.benchmark.enabled:false}")
+    private boolean benchmarkEnabled;
 
     public DiningAssistant(BailianGateway model,DiningKnowledge knowledge,DiningCatalog catalog,DiningOrderService orders,
                            ObjectMapper json,StringRedisTemplate redis,RedissonClient locks) {
@@ -89,17 +92,18 @@ public class DiningAssistant {
         Optional<DiningPolicyAnswer.Reply> policy = knowledge.policyAnswer(shop, question, previousReply);
         if (policy.isPresent()) {
             DiningPolicyAnswer.Reply reply = policy.get();
-            return remember(key, input, reply.answer, reply.references, List.of());
+            return remember(key, input, reply.answer, reply.references, List.of(), 0, List.of());
         }
         List<Object> references=new ArrayList<>();
         List<Object> pending=new ArrayList<>();
+        List<String> invoked=benchmarkEnabled ? new ArrayList<>() : List.of();
         for(int round=0;round<4;round++) {
             JsonNode message=model.chat(messages,round==3?List.of():tools());
             JsonNode calls=message.path("tool_calls");
             if(!calls.isArray() || calls.size()==0) {
                 String answer=message.path("content").asText("");
                 if(answer.isBlank()) throw new IllegalStateException("客服没有生成答复");
-                return remember(key, input, answer, references, pending);
+                return remember(key, input, answer, references, pending, round + 1, invoked);
             }
             if(calls.size()>6 || round==3) break;
             messages.add(message);
@@ -108,7 +112,7 @@ public class DiningAssistant {
                 Object result;
                 try {
                     JsonNode args=parse(fn.path("arguments").asText("{}"));
-                    result=execute(user,shop,fn.path("name").asText(),args,references,pending);
+                    result=execute(user,shop,fn.path("name").asText(),args,references,pending,invoked);
                 } catch(IllegalArgumentException e) { result=Map.of("error",e.getMessage()); }
                 messages.add(Map.of("role","tool","tool_call_id",call.path("id").asText(),"content",encode(result)));
             }
@@ -116,25 +120,37 @@ public class DiningAssistant {
         throw new IllegalArgumentException("此次请求超过工具调用上限，请缩小问题范围");
     }
 
-    private Map<String,Object> remember(String key, Map<String,String> input, String answer, List<?> references, List<?> pending) {
+    private Map<String,Object> remember(String key, Map<String,String> input, String answer, List<?> references,
+                                        List<?> pending, int modelCalls, List<String> invoked) {
         redis.opsForList().rightPushAll(key, encode(input), encode(Map.of("role","assistant","content",answer)));
         redis.opsForList().trim(key, -12, -1);
         redis.expire(key, Duration.ofMinutes(30));
-        return Map.of("answer",answer,"references",references,"pendingReservations",pending);
+        Map<String,Object> response=new LinkedHashMap<>();
+        response.put("answer",answer);
+        response.put("references",references);
+        response.put("pendingReservations",pending);
+        if (benchmarkEnabled) response.put("benchmark", Map.of("modelCalls", modelCalls, "tools", invoked));
+        return response;
     }
 
-    private Object execute(long user,long shop,String name,JsonNode args,List<Object> refs,List<Object> pending) {
+    private Object execute(long user,long shop,String name,JsonNode args,List<Object> refs,List<Object> pending,
+                           List<String> invoked) {
+        // Record only recognized tools, including denied lookups. Never expose model-supplied arguments.
         switch(name) {
             case "searchKnowledge":
+                if (benchmarkEnabled) invoked.add(name);
                 Map<String,Object> result=knowledge.search(shop,args.path("query").asText());
                 refs.addAll((List<?>)result.get("references"));
                 return result;
             case "queryShop":
+                if (benchmarkEnabled) invoked.add(name);
                 return Map.of("shop",catalog.shop(shop),"slots",catalog.slots(shop));
             case "queryMyOrder":
+                if (benchmarkEnabled) invoked.add(name);
                 Map<String,Object> order=orders.get(user,args.path("orderId").asText());
                 return Map.of("id",order.get("id"),"status",order.get("status"),"totalCents",order.get("total_cents"));
             case "prepareReservation":
+                if (benchmarkEnabled) invoked.add(name);
                 int guests=args.path("guests").asInt(0);
                 String slot=args.path("slot").asText();
                 catalog.validateSlot(shop,slot,guests);
