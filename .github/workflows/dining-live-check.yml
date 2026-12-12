@@ -26,7 +26,7 @@ jobs:
           cache: maven
       - run: mvn -q -f hm-dianping/pom.xml -DskipTests package
       - run: python3 -m pip install -q aiohttp==3.11.18
-      - name: Start live chat with isolated keyword search and background indexing
+      - name: Start live chat with isolated keyword search and optional indexing
         env:
           DASHSCOPE_API_KEY: ${{ secrets.DASHSCOPE_API_KEY || secrets.DINING_AI_KEY || secrets.BAILIAN_API_KEY || secrets.ALIYUN_BAILIAN_API_KEY }}
           BENCH_INDEX: ${{ !contains(github.event.head_commit.message, '[reservation-only]') }}

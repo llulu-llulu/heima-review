@@ -104,6 +104,34 @@ public class DiningAssistantTest {
         assertEquals(references, data.get("references"));
     }
 
+    @Test public void equivalentLocalSlotFormsUseTheCatalogMinuteWithoutRounding() {
+        when(redis.opsForValue()).thenReturn(values);
+        JsonNode calls = json.valueToTree(Map.of("tool_calls", List.of(
+                call("prepareReservation", "{\"slot\":\"2026-12-13 18:00:00\",\"guests\":2}"),
+                call("prepareReservation", "{\"slot\":\"2026-12-14T19:30:00.000\",\"guests\":3}"))));
+        when(model.chat(anyList(), anyList())).thenReturn(calls, reply);
+        Map<String,Object> data = assistant.chat(7, 1, "example", "请准备两种预约方案。");
+        JsonNode pending = json.valueToTree(data.get("pendingReservations"));
+        assertEquals("2026-12-13T18:00", pending.at("/0/details/slot").asText());
+        assertEquals("2026-12-14T19:30", pending.at("/1/details/slot").asText());
+        verify(catalog).validateSlot(1, "2026-12-13T18:00", 2);
+        verify(catalog).validateSlot(1, "2026-12-14T19:30", 3);
+    }
+
+    @Test public void invalidDatesOffsetsAndPartialMinutesNeverGenerateAProposal() {
+        JsonNode calls = json.valueToTree(Map.of("tool_calls", List.of(
+                call("prepareReservation", "{\"slot\":\"2026-02-30T18:00\",\"guests\":2}"),
+                call("prepareReservation", "{\"slot\":\"2026-12-13T18:00:01\",\"guests\":2}"),
+                call("prepareReservation", "{\"slot\":\"2026-12-13T18:00:00.001\",\"guests\":2}"),
+                call("prepareReservation", "{\"slot\":\"2026-12-13T18:00+08:00\",\"guests\":2}"),
+                call("prepareReservation", "{\"slot\":\"2026-12-13T18:00\",\"guests\":2.5}"))));
+        when(model.chat(anyList(), anyList())).thenReturn(calls, reply);
+        Map<String,Object> data = assistant.chat(7, 1, "example", "请检查可预约时段。");
+        assertEquals(List.of(), data.get("pendingReservations"));
+        verify(catalog, never()).validateSlot(anyLong(), anyString(), anyInt());
+        verify(redis, never()).opsForValue();
+    }
+
     @Test public void policyShortcutReportsZeroCalls() {
         ReflectionTestUtils.setField(assistant, "benchmarkEnabled", true);
         when(knowledge.policyAnswer(1, "价格", "")).thenReturn(Optional.of(

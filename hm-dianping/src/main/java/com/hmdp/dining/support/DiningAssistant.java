@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 
 @Service
@@ -49,7 +50,7 @@ public class DiningAssistant {
             tool("queryMyOrder","凭用户提供的订单号查询该订单的实际状态和金额。",Map.of("orderId",Map.of("type","string"))),
             tool("queryShop","查询当前门店地址、店内营业时间和可预约时段。配送和自提规则请查询门店知识。",Map.of()),
             tool("prepareReservation","准备预约；用户必须在界面确认后才会占位。",
-                Map.of("slot",Map.of("type","string","description","门店当地时间，例如 2026-12-09T18:00"),"guests",Map.of("type","integer","minimum",1,"maximum",12))));
+                Map.of("slot",Map.of("type","string","description","门店当地时间，严格复制 queryShop 返回的 yyyy-MM-ddTHH:mm 时段"),"guests",Map.of("type","integer","minimum",1,"maximum",12))));
     }
 
     private String encode(Object value) {
@@ -83,6 +84,7 @@ public class DiningAssistant {
                 "用户明确要求查实际订单时，使用用户给出的订单号调用 queryMyOrder。缺少订单号时先请用户补充。工具没返回实际订单数据时，不要推测订单是否存在、过期或取消。",
                 "问题需要补充菜名、日期或漏送与送错的类型时，追问决定答案的那项信息。可以分别说明各情形已有的政策，请用户确认适用情形。",
                 "只引用检索结果确实包含的内容，不编造条款编号、引文、凭证要求或联系方式。工具结果若没有直接依据，明确指出哪项信息无法确认。",
+                "准备预约前调用 queryShop 核对可预约时段，逐字复制匹配用户要求的 slot，不擅自更换日期或时间。",
                 "预约必须用户确认，准备成功只表示待确认。")));
         List<String> history=redis.opsForList().range(key,-12,-1);
         if(history!=null) history.forEach(m->messages.add(parse(m)));
@@ -174,6 +176,19 @@ public class DiningAssistant {
         }
     }
 
+    private static String reservationSlot(String raw) {
+        // SQL lists local slots at minute precision. Never round or convert a different instant.
+        LocalDateTime slot;
+        try {
+            slot = LocalDateTime.parse(raw.strip().replace(' ', 'T'));
+        } catch (DateTimeParseException ex) {
+            throw new IllegalArgumentException("请使用门店提供的本地预约时间");
+        }
+        if (slot.getSecond() != 0 || slot.getNano() != 0)
+            throw new IllegalArgumentException("预约时段必须精确到整分钟");
+        return slot.toString();
+    }
+
     private Object execute(long user,long shop,String name,JsonNode args,List<Object> refs,Reservations reservations,
                            List<String> invoked) {
         // Record only recognized tools, including denied lookups. Never expose model-supplied arguments.
@@ -195,8 +210,10 @@ public class DiningAssistant {
                 return Map.of("id",order.get("id"),"status",order.get("status"),"totalCents",order.get("total_cents"));
             case "prepareReservation":
                 if (benchmarkEnabled) invoked.add(name);
-                int guests=args.path("guests").asInt(0);
-                String slot=args.path("slot").asText();
+                if (!args.path("guests").isIntegralNumber() || !args.path("guests").canConvertToInt())
+                    throw new IllegalArgumentException("预约人数必须是整数");
+                int guests=args.path("guests").intValue();
+                String slot=reservationSlot(args.path("slot").asText());
                 catalog.validateSlot(shop,slot,guests);
                 String token=UUID.randomUUID().toString();
                 Map<String,Object> proposal=Map.of("shopId",shop,"slot",slot,"guests",guests);
