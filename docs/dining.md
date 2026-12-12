@@ -136,6 +136,8 @@ flowchart TD
 
 ## 开发验证
 
+[百炼客服单次验收](../.github/workflows/dining-live-check.yml)使用临时门店和真实对话模型，关闭索引和向量检索。脚本只提一个退款问题，检查答复、门店政策引用和预约提案。一次问答最多调用四次聊天模型，会消耗额度。工作流进入默认分支后可手动运行。在 `codex/dining-order-history` 分支上，只有改动该工作流文件且提交消息包含 `[live-dining]` 的推送才会自动运行。
+
 [功能检查工作流](../.github/workflows/dining-check.yml)先用 JDK 11、Maven 运行后端测试并构建 JAR，再启动临时容器。订单测试使用 H2 的 MySQL 兼容模式和模拟的 Redis 脚本结果。仅做单元测试可运行 `mvn -f hm-dianping/pom.xml test`。
 
 完整 HTTP 验证需要 Docker Compose v2、Python 3、Node.js 及**全新、独立的测试环境**。脚本假定初始库存为 100 和 80，且会写入订单与预约。测试栈共用默认端口和固定容器名，先在原开发环境运行 `docker compose down` 停止服务并保留数据卷。以下命令在仓库根目录的 POSIX shell 中执行，每次用独立项目名创建新卷。测试配置用本地 HTTP 服务模拟百炼，无需云端密钥。
