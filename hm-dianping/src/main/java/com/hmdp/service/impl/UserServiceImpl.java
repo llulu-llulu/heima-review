@@ -52,7 +52,6 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         String code = RandomUtil.randomNumbers(6);
         stringRedisTemplate.opsForValue().set(LOGIN_CODE_KEY + phone, code, LOGIN_CODE_TTL, TimeUnit.MINUTES);
 
-        log.debug("短信验证码发送成功，验证码：{}", code);
         return Result.ok();
     }
 
@@ -65,7 +64,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if (RegexUtils.isPhoneInvalid(phone)) {
             return Result.fail("手机号格式错误");
         }
-        if (!code.equals(cacheCode)) {
+        if (code == null || !code.equals(cacheCode)) {
             return Result.fail("验证码错误");
         }
 

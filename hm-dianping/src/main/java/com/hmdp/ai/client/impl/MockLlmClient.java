@@ -3,9 +3,11 @@ package com.hmdp.ai.client.impl;
 import com.hmdp.ai.client.LlmClient;
 import com.hmdp.ai.dto.LlmRequest;
 import com.hmdp.ai.dto.LlmResponse;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(name = "hmdp.ai.provider", havingValue = "mock", matchIfMissing = true)
 public class MockLlmClient implements LlmClient {
 
     private static final String MODEL_NAME = "mock-local-llm";
@@ -14,7 +16,9 @@ public class MockLlmClient implements LlmClient {
     public LlmResponse chat(LlmRequest request) {
         long start = System.currentTimeMillis();
         String prompt = mergePrompt(request);
-        String content = buildMockContent(prompt);
+        String content = "shop-rag-qa".equals(request.getScene())
+                ? "【Mock】已检索到相关店铺资料，请查看下方来源。启用本地模型后可生成完整回答。"
+                : buildMockContent(prompt);
         long latency = System.currentTimeMillis() - start;
         return LlmResponse.success(content, MODEL_NAME, latency, estimateTokens(prompt, content));
     }

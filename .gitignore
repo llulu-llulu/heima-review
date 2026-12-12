@@ -10,3 +10,7 @@ nginx-1.18.0/logs/
 
 .DS_Store
 Thumbs.db
+
+.env
+.env.*
+!.env.example

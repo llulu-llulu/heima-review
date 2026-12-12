@@ -65,7 +65,8 @@ public class ShopRagService {
         response.setAnswer(llmResponse.getContent());
         response.setRecommendedShops(shops);
         response.setReferences(documents.stream().map(KnowledgeDocument::getDocId).collect(Collectors.toList()));
-        response.setConfidence(Math.min(0.95, 0.5 + documents.size() * 0.08));
+        response.setConfidence(Boolean.TRUE.equals(llmResponse.getSuccess())
+                ? Math.min(0.95, 0.5 + documents.size() * 0.08) : 0.0);
         response.setNeedMoreInfo(false);
         return response;
     }

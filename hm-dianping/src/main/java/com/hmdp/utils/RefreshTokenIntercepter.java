@@ -26,6 +26,7 @@ public class RefreshTokenIntercepter implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
 
+        UserHolder.removeUser();
         //获取token
         String token = request.getHeader("authorization");
         //校验token是否为空
@@ -45,9 +46,16 @@ public class RefreshTokenIntercepter implements HandlerInterceptor {
         //将userMap转换为UserDTO
         UserDTO userDTO = BeanUtil.fillBeanWithMap(userMap, new UserDTO(), false);
         //用户已登录，放行
-        UserHolder.saveUser(userDTO);
         //设置有效期
         stringRedisTemplate.expire(userKey, LOGIN_USER_TTL, TimeUnit.MINUTES);
+        UserHolder.saveUser(userDTO);
         return true;
+    }
+
+    // Public routes skip the login interceptor but still share the same servlet thread pool.
+    @Override
+    public void afterCompletion(HttpServletRequest request, HttpServletResponse response,
+                                Object handler, Exception ex) {
+        UserHolder.removeUser();
     }
 }

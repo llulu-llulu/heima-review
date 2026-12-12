@@ -31,8 +31,7 @@ public class ShopController {
 
     @PostMapping
     public Result saveShop(@RequestBody Shop shop) {
-        shopService.save(shop);
-        return Result.ok(shop.getId());
+        return shopService.save(shop) ? Result.ok(shop.getId()) : Result.fail("店铺保存失败");
     }
 
     @PutMapping

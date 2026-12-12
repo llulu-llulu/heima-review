@@ -1,8 +1,5 @@
 package com.hmdp.service.impl;
 
-import cn.hutool.core.util.BooleanUtil;
-import cn.hutool.core.util.StrUtil;
-import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hmdp.dto.Result;
@@ -10,7 +7,6 @@ import com.hmdp.entity.Shop;
 import com.hmdp.mapper.ShopMapper;
 import com.hmdp.service.IShopService;
 import com.hmdp.utils.CacheClient;
-import com.hmdp.utils.RedisData;
 import com.hmdp.utils.SystemConstants;
 import org.springframework.data.geo.Circle;
 import org.springframework.data.geo.Distance;
@@ -24,14 +20,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static com.hmdp.utils.RedisConstants.*;
@@ -49,15 +41,7 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
 
     @Override
     public Result queryById(Long id) {
-        // 使用逻辑过期方案查询店铺缓存，避免热点 key 在过期瞬间被大量请求击穿。
-        Shop shop = cacheClient.queryWithLogicalExpire(
-                CACHE_SHOP_KEY,
-                id,
-                Shop.class,
-                this::getById,
-                CACHE_SHOP_TTL,
-                TimeUnit.SECONDS
-        );
+        Shop shop = cacheClient.get(id, this::getById);
         if (shop == null) {
             return Result.fail("店铺不存在");
         }
@@ -141,123 +125,26 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
         return Result.ok();
     }
 
-    private static final ExecutorService CACHE_REBUILDER_EXCUTER = Executors.newFixedThreadPool(10);
-
-    private Shop queryWithLogicalExpire(Long id) {
-        String key = CACHE_SHOP_KEY + id;
-        String shopJson = stringRedisTemplate.opsForValue().get(key);
-        if (StrUtil.isBlank(shopJson)) {
-            return null;
+    @Override
+    @Transactional
+    public boolean save(Shop shop) {
+        if (!super.save(shop)) {
+            return false;
         }
-
-        RedisData redisData = JSONUtil.toBean(shopJson, RedisData.class);
-        Shop shop = (Shop) redisData.getData();
-        LocalDateTime expireTime = redisData.getExpireTime();
-        if (expireTime.isAfter(LocalDateTime.now())) {
-            return shop;
-        }
-
-        String lockKey = LOCK_SHOP_KEY + id;
-        boolean isLock = tryLock(lockKey);
-        if (isLock) {
-            CACHE_REBUILDER_EXCUTER.submit(() -> {
-                try {
-                    this.saveShop2RedisCache(id, 20L);
-                } catch (Exception e) {
-                    throw new RuntimeException(e);
-                } finally {
-                    unlock(lockKey);
-                }
-            });
-            return shop;
-        }
-        return shop;
-    }
-
-    private Shop queryWithMutex(Long id) {
-        String key = CACHE_SHOP_KEY + id;
-        String shopJson = stringRedisTemplate.opsForValue().get(key);
-        if (StrUtil.isNotBlank(shopJson)) {
-            return JSONUtil.toBean(shopJson, Shop.class);
-        }
-
-        if (shopJson != null) {
-            return null;
-        }
-
-        String lockKey = LOCK_SHOP_KEY + id;
-        Shop shop = null;
-        try {
-            boolean isLock = tryLock(lockKey);
-            if (!isLock) {
-                Thread.sleep(50);
-                return queryWithMutex(id);
-            }
-
-            shop = getById(id);
-            if (shop == null) {
-                stringRedisTemplate.opsForValue().set(key, JSONUtil.toJsonStr(null), CACHE_NULL_TTL, TimeUnit.MINUTES);
-                return null;
-            }
-            stringRedisTemplate.opsForValue().set(key, JSONUtil.toJsonStr(shop), CACHE_SHOP_TTL, TimeUnit.MINUTES);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException(e);
-        } finally {
-            unlock(lockKey);
-        }
-
-        return shop;
-    }
-
-    private Shop queryWithPassThrough(Long id) {
-        String key = CACHE_SHOP_KEY + id;
-        String shopJson = stringRedisTemplate.opsForValue().get(key);
-        if (StrUtil.isNotEmpty(shopJson)) {
-            return JSONUtil.toBean(shopJson, Shop.class);
-        }
-
-        if (shopJson != null) {
-            return null;
-        }
-
-        Shop shop = getById(id);
-        if (shop == null) {
-            stringRedisTemplate.opsForValue().set(key, JSONUtil.toJsonStr(null), CACHE_NULL_TTL, TimeUnit.MINUTES);
-            return null;
-        }
-
-        stringRedisTemplate.opsForValue().set(key, JSONUtil.toJsonStr(shop), CACHE_SHOP_TTL, TimeUnit.MINUTES);
-        return shop;
-    }
-
-    private boolean tryLock(String key) {
-        Boolean lock = stringRedisTemplate.opsForValue().setIfAbsent(key, "1", LOCK_SHOP_TTL, TimeUnit.MINUTES);
-        return BooleanUtil.isTrue(lock);
-    }
-
-    private void unlock(String key) {
-        stringRedisTemplate.delete(key);
-    }
-
-    public void saveShop2RedisCache(Long id, Long expireTimeSeconds) {
-        Shop shop = getById(id);
-        RedisData redisData = new RedisData();
-        redisData.setExpireTime(LocalDateTime.now().plusSeconds(expireTimeSeconds));
-        redisData.setData(shop);
-        String key = CACHE_SHOP_KEY + id;
-        stringRedisTemplate.opsForValue().set(key, JSONUtil.toJsonStr(redisData));
+        cacheClient.invalidateAfterCommit(shop.getId());
+        return true;
     }
 
     @Override
     @Transactional
     public Result update(Shop shop) {
-        Long id = shop.getId();
-        if (id == null) {
+        if (shop.getId() == null) {
             return Result.fail("店铺 id 不能为空");
         }
-        updateById(shop);
-        stringRedisTemplate.delete(CACHE_SHOP_KEY + shop.getId());
+        if (!updateById(shop)) {
+            return Result.fail("店铺不存在");
+        }
+        cacheClient.invalidateAfterCommit(shop.getId());
         return Result.ok();
     }
 }

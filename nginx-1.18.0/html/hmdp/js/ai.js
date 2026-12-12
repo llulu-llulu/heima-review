@@ -1,194 +1,299 @@
 (function () {
   "use strict";
 
-  var API_PREFIX = "/api";
+  const modes = {
+    ask: {
+      path: "/ai/shop/ask", action: "开始问答", title: "店铺问答", filters: true,
+      ideas: [
+        ["商圈探店", "运河上街有哪些店？"],
+        ["到店优惠", "103茶餐厅有哪些优惠券？"],
+        ["本地美食", "杭州有哪些港式茶餐厅？"]
+      ]
+    },
+    agent: {
+      path: "/ai/agent/recommend-shop", action: "帮我推荐", title: "推荐清单", filters: true,
+      ideas: [
+        ["朋友聚餐", "有哪些适合朋友聚餐的店？"],
+        ["看口碑", "推荐几家评分高、销量好的店。"],
+        ["比优惠", "哪些店有优惠券？帮我比较一下。"]
+      ]
+    },
+    copy: {
+      path: "/ai/merchant/copywriting", action: "生成文案", title: "商家文案",
+      ideas: [
+        ["朋友圈", "写一段简短的朋友圈文案。"],
+        ["新品宣传", "用一句话吸引顾客来尝鲜。"],
+        ["店内海报", "拟一个短标题，附上活动说明。"]
+      ]
+    },
+    chatbox: {
+      path: "/ai/llm/chat", action: "生成回复", title: "助手回复",
+      ideas: [
+        ["探店笔记", "第一次写探店笔记，该怎么开头？"],
+        ["美食摄影", "怎么用手机把食物拍得好看？"],
+        ["聚会策划", "帮我安排一次周末朋友聚会。"]
+      ]
+    }
+  };
 
-  function $(id) {
-    return document.getElementById(id);
+  const $ = id => document.getElementById(id);
+  const form = $("assistant");
+  const fields = form.elements;
+  const tabs = Array.from(document.querySelectorAll("[role=tab]"));
+  const send = form.querySelector(".send");
+  const result = $("result");
+  let current;
+  let expired = false;
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text != null) node.textContent = text;
+    if (className) node.className = className;
+    return node;
   }
 
   function getToken() {
-    return sessionStorage.getItem("token") ||
-      localStorage.getItem("token") ||
-      sessionStorage.getItem("hmdp-token") ||
-      localStorage.getItem("hmdp-token") ||
-      "";
-  }
-
-  function setLoginState() {
-    var token = getToken();
-    var status = $("loginStatus");
-    var notice = $("loginNotice");
-    if (status) {
-      status.textContent = token ? "已登录" : "未登录";
-    }
-    if (notice) {
-      notice.classList.toggle("hidden", !!token);
+    try {
+      return sessionStorage.getItem("token") || localStorage.getItem("token") ||
+        sessionStorage.getItem("hmdp-token") || localStorage.getItem("hmdp-token") || "";
+    } catch (_) {
+      return "";
     }
   }
 
-  function requestAi(url, body) {
-    var token = getToken();
-    if (!token) {
-      return Promise.reject(new Error("请先登录后使用 AI 助手"));
+  function updateAccount() {
+    const signedIn = !!getToken() && !expired;
+    $("loginStatus").href = signedIn ? "info.html" : "login.html";
+    $("loginStatus").textContent = signedIn ? "个人中心" : "登录";
+    $("loginNotice").hidden = signedIn;
+    $("loginNotice").textContent = expired ? "请重新登录" : "登录后即可使用";
+  }
+
+  function selectTab(tab) {
+    current = tab.getAttribute("aria-controls");
+    const mode = modes[current];
+    tabs.forEach(item => {
+      item.setAttribute("aria-selected", String(item === tab));
+      item.tabIndex = item === tab ? 0 : -1;
+      const panel = $(item.getAttribute("aria-controls"));
+      panel.hidden = item !== tab;
+      panel.querySelectorAll("input,textarea").forEach(input => { input.disabled = panel.hidden; });
+    });
+    fields.shopId.required = current === "copy";
+    $("filters").hidden = !mode.filters;
+    $("fields").hidden = !mode.filters || $("filters").getAttribute("aria-expanded") !== "true";
+    fields.limit.disabled = fields.typeId.disabled = !mode.filters;
+    $("exampleTitle").textContent = current === "copy" ? "补充文案要求" : "你可以这样问";
+    $("ideas").replaceChildren(...mode.ideas.map(([title, text]) => {
+      const button = element("button");
+      const label = element("span");
+      label.append(element("b", title), element("small", text));
+      button.append(label);
+      button.onclick = () => {
+        const prompt = $(current).querySelector("textarea");
+        prompt.value = text;
+        prompt.focus();
+      };
+      return button;
+    }));
+    render();
+  }
+
+  function toggleFilters(open) {
+    $("fields").hidden = !open;
+    $("filters").setAttribute("aria-expanded", String(open));
+  }
+
+  function updateFilterLabel() {
+    const limit = fields.limit.value;
+    const type = fields.typeId.value;
+    $("filters").querySelector("span").textContent =
+      (limit ? "最多 " + limit + " 条" : "筛选条件") + (type ? " · 已分类" : "");
+  }
+
+  function buildRequest() {
+    const body = {};
+    for (const [key, value] of new FormData(form)) {
+      if (!value && key === "typeId") continue;
+      const name = current === "agent" && key === "limit" ? "maxCandidates" : key;
+      body[name] = fields[key].type === "number" ? Number(value) : value.trim();
     }
-    return fetch(API_PREFIX + url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json;charset=UTF-8",
-        "authorization": token
-      },
-      body: JSON.stringify(body)
-    }).then(function (response) {
+    return body;
+  }
+
+  async function requestAi(path, body) {
+    const token = getToken();
+    if (!token || expired) throw new Error("请先登录，再使用 AI 生活助手。");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 45000);
+    try {
+      const response = await fetch("/api" + path, {
+        method: "POST",
+        signal: controller.signal,
+        headers: { "Content-Type": "application/json;charset=UTF-8", authorization: token },
+        body: JSON.stringify(body)
+      });
       if (response.status === 401) {
-        throw new Error("登录已失效，请重新登录");
+        expired = true;
+        updateAccount();
+        throw new Error("登录已失效，请重新登录。");
       }
-      if (!response.ok) {
-        throw new Error("后端服务未启动或接口不可用");
-      }
-      return response.json();
-    }).then(function (json) {
-      if (!json.success) {
-        throw new Error(json.errorMsg || "AI 接口返回失败");
+      if (!response.ok) throw new Error("服务暂时不可用，请稍后重试。");
+      const json = await response.json();
+      if (!json || !json.success || !json.data) {
+        throw new Error((json && json.errorMsg) || "暂时没有收到回答，请重试。");
       }
       return json;
-    }).catch(function (error) {
-      if (error instanceof SyntaxError) {
-        throw new Error("接口返回格式异常");
-      }
-      if (error.message === "Failed to fetch" || error.message === "NetworkError when attempting to fetch resource.") {
-        throw new Error("后端服务未启动或接口不可用");
-      }
+    } catch (error) {
+      if (controller.signal.aborted) throw new Error("等待超过 45 秒，请稍后再试。");
+      if (error instanceof SyntaxError) throw new Error("无法读取回复，请检查服务配置。");
+      if (error instanceof TypeError) throw new Error("无法连接服务，请检查网络后重试。");
       throw error;
-    });
-  }
-
-  function safeText(value) {
-    if (value === undefined || value === null || value === "") {
-      return "-";
+    } finally {
+      clearTimeout(timeout);
     }
-    if (Array.isArray(value)) {
-      return value.length ? value.map(function (item) {
-        return typeof item === "object" ? JSON.stringify(item) : String(item);
-      }).join("；") : "-";
+  }
+
+  function renderShops(shops) {
+    if (!shops || !shops.length) return;
+    const list = element("div", null, "shops");
+    shops.forEach(shop => {
+      const link = element("a");
+      link.href = "shop-detail.html?id=" + encodeURIComponent(shop.id);
+      const facts = [
+        shop.score != null && (shop.score / 10).toFixed(1) + " 分",
+        shop.avgPrice != null && "人均 ¥" + shop.avgPrice,
+        shop.area
+      ].filter(Boolean);
+      link.append(element("b", shop.name || "查看店铺"), element("small", facts.join(" · ")));
+      list.append(link);
+    });
+    result.append(list);
+  }
+
+  function renderReferences(references) {
+    if (!references || !references.length) return;
+    const details = element("details");
+    details.open = references.length <= 5;
+    const list = element("div", null, "references");
+    const types = { shop: "店铺", blog: "探店笔记", voucher: "优惠券" };
+    references.forEach(raw => {
+      const match = /^(shop|blog|voucher):(\d+)(?::(.+))?$/.exec(raw);
+      if (!match) {
+        list.append(element("span", raw));
+        return;
+      }
+      const [, type, id, title] = match;
+      const label = types[type] + (title ? " · " + title : " #" + id);
+      if (type === "voucher") {
+        list.append(element("span", label));
+      } else {
+        const link = element("a", label + " ↗");
+        link.href = type + "-detail.html?id=" + id;
+        list.append(link);
+      }
+    });
+    details.append(element("summary", "参考来源（" + references.length + "）"), list);
+    result.append(details);
+  }
+
+  function renderAnswer(mode) {
+    const data = mode.json.data;
+    const answer = data.answer || data.content || "暂无内容";
+    const heading = element("h2", data.title || mode.title);
+    const copy = element("button", "复制正文", "copy");
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(answer);
+        copy.textContent = "已复制";
+      } catch (_) {
+        copy.textContent = "请选中正文复制";
+      }
+    };
+    heading.append(copy);
+    result.append(heading, element("p", answer, data.success === false ? "warning" : ""));
+    if (data.needMoreInfo) result.append(element("small", "试着补充店名、商圈或品类，再问一次。"));
+    renderShops(data.recommendedShops || data.shops);
+    if (data.sellingPoints) result.append(element("p", data.sellingPoints.join(" · ")));
+    if (data.reasons) data.reasons.forEach(reason => result.append(element("small", reason)));
+    if (data.riskTips) result.append(element("small", data.riskTips.join("。")));
+    renderReferences(data.references);
+    const info = [
+      data.model,
+      data.latencyMs != null && data.latencyMs + " ms",
+      data.estimatedTokens != null && "预计 " + data.estimatedTokens + " tokens",
+      data.confidence != null && "检索置信度 " + Number(data.confidence).toFixed(2),
+      data.usedTools && data.usedTools.length && "使用 " + data.usedTools.length + " 种工具"
+    ].filter(Boolean);
+    if (info.length) result.append(element("small", info.join(" · ")));
+    const details = element("details");
+    details.append(element("summary", "查看接口响应"), element("pre", JSON.stringify(mode.json, null, 2)));
+    result.append(details);
+  }
+
+  function render() {
+    const mode = modes[current];
+    send.disabled = !!mode.busy;
+    send.querySelector("span").textContent = mode.busy ? "生成中…" : mode.action;
+    result.hidden = !mode.busy && !mode.error && !mode.json;
+    result.replaceChildren();
+    if (mode.busy) {
+      result.append(element("span", "正在整理回答，请稍候…"));
+    } else if (mode.error) {
+      const warning = element("div", mode.error, "warning");
+      if (!getToken() || expired) {
+        const link = element("a", "去登录 →");
+        link.href = "login.html";
+        warning.append(link);
+      }
+      result.append(warning);
+    } else if (mode.json) {
+      renderAnswer(mode);
     }
-    if (typeof value === "object") {
-      return JSON.stringify(value);
+  }
+
+  tabs.forEach((tab, i) => {
+    tab.onclick = () => selectTab(tab);
+    tab.onkeydown = event => {
+      const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+      if (next == null) return;
+      event.preventDefault();
+      const target = tabs[(next + tabs.length) % tabs.length];
+      selectTab(target);
+      target.focus();
+    };
+  });
+
+  $("filters").onclick = () => toggleFilters($("fields").hidden);
+  $("fields").oninput = updateFilterLabel;
+  $("fields").addEventListener("invalid", () => toggleFilters(true), true);
+  form.onkeydown = event => {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") form.requestSubmit();
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const mode = modes[current];
+    if (mode.busy) return;
+    const prompt = $(current).querySelector("textarea");
+    if (current !== "copy" && !prompt.value.trim()) {
+      prompt.setCustomValidity("请先写下你的问题。");
+      prompt.reportValidity();
+      prompt.setCustomValidity("");
+      return;
     }
-    return String(value);
-  }
+    mode.busy = true;
+    mode.error = mode.json = null;
+    render();
+    try {
+      mode.json = await requestAi(mode.path, buildRequest());
+    } catch (error) {
+      mode.error = error.message;
+    } finally {
+      mode.busy = false;
+      if (mode === modes[current]) render();
+    }
+  };
 
-  function escapeHtml(value) {
-    return safeText(value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
-
-  function pickPayload(data) {
-    return data && data.data ? data.data : data;
-  }
-
-  function createField(label, value) {
-    return "<div class=\"field\"><strong>" + label + "：</strong><span>" + escapeHtml(value) + "</span></div>";
-  }
-
-  function renderResult(containerId, data) {
-    var container = $(containerId);
-    var payload = pickPayload(data);
-    var html = "<h3>请求成功</h3>";
-
-    if (payload.content !== undefined) html += createField("内容", payload.content);
-    if (payload.title !== undefined) html += createField("标题", payload.title);
-    if (payload.answer !== undefined) html += createField("回答", payload.answer);
-    if (payload.model !== undefined) html += createField("模型", payload.model);
-    if (payload.latencyMs !== undefined) html += createField("耗时", payload.latencyMs + " ms");
-    if (payload.estimatedTokens !== undefined) html += createField("预估 Token", payload.estimatedTokens);
-    if (payload.recommendedShops !== undefined) html += createField("推荐店铺", payload.recommendedShops);
-    if (payload.references !== undefined) html += createField("参考信息", payload.references);
-    if (payload.confidence !== undefined) html += createField("置信度", payload.confidence);
-    if (payload.needMoreInfo !== undefined) html += createField("是否需要更多信息", payload.needMoreInfo ? "是" : "否");
-    if (payload.sellingPoints !== undefined) html += createField("卖点", payload.sellingPoints);
-    if (payload.riskTips !== undefined) html += createField("风险提示", payload.riskTips);
-
-    html += "<pre class=\"json-block\">" + escapeHtml(JSON.stringify(data, null, 2)) + "</pre>";
-    container.className = "result success";
-    container.innerHTML = html;
-  }
-
-  function renderError(containerId, message) {
-    var container = $(containerId);
-    container.className = "result error";
-    container.textContent = message || "请求失败";
-  }
-
-  function withLoading(button, task) {
-    var oldText = button.textContent;
-    button.disabled = true;
-    button.textContent = "处理中...";
-    task().finally(function () {
-      button.disabled = false;
-      button.textContent = oldText;
-    });
-  }
-
-  function bindEvents() {
-    $("chatBtn").addEventListener("click", function () {
-      var btn = this;
-      withLoading(btn, function () {
-        return requestAi("/ai/llm/chat", {
-          prompt: $("chatPrompt").value.trim()
-        }).then(function (data) {
-          renderResult("chatResult", data);
-        }).catch(function (error) {
-          renderError("chatResult", error.message);
-        });
-      });
-    });
-
-    $("shopAskBtn").addEventListener("click", function () {
-      var btn = this;
-      withLoading(btn, function () {
-        var body = {
-          question: $("shopQuestion").value.trim(),
-          limit: Number($("shopLimit").value) || 5
-        };
-        var typeId = $("shopTypeId").value;
-        if (typeId) {
-          body.typeId = Number(typeId);
-        }
-        return requestAi("/ai/shop/ask", body).then(function (data) {
-          renderResult("shopAskResult", data);
-        }).catch(function (error) {
-          renderError("shopAskResult", error.message);
-        });
-      });
-    });
-
-    $("copywritingBtn").addEventListener("click", function () {
-      var btn = this;
-      withLoading(btn, function () {
-        return requestAi("/ai/merchant/copywriting", {
-          shopId: Number($("copyShopId").value) || 1,
-          activityType: $("copyActivityType").value.trim(),
-          targetUser: $("copyTargetUser").value.trim(),
-          tone: $("copyTone").value.trim(),
-          extraRequirement: $("copyExtraRequirement").value.trim()
-        }).then(function (data) {
-          renderResult("copywritingResult", data);
-        }).catch(function (error) {
-          renderError("copywritingResult", error.message);
-        });
-      });
-    });
-  }
-
-  function init() {
-    setLoginState();
-    bindEvents();
-  }
-
-  document.addEventListener("DOMContentLoaded", init);
+  updateAccount();
+  selectTab(tabs[0]);
 })();
