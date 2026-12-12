@@ -144,8 +144,9 @@ def check_queries(demo):
               f"Expected source and excerpt for {reference}")
     empty = demo.api(ASK, {"question": "火星基地的优惠券"})
     check(empty["needMoreInfo"] is True and not empty.get("references"), "Unexpected evidence")
-    result = demo.api(RECOMMEND, {"query": "周末和朋友聚餐", "maxCandidates": 2})
-    check(1 <= len(result["recommendedShops"]) <= 2, "Unexpected recommendation count")
+    result = demo.api(RECOMMEND, {"query": "周末和朋友聚餐", "maxCandidates": 5})
+    check(1 <= len(result["recommendedShops"]) <= 5, "Unexpected recommendation count")
+    check(all(shop["typeId"] == 1 for shop in result["recommendedShops"]), "Non-food result for dinner")
     demo.request(ASK, {"question": "茶" * 301}, status=400)
     demo.request(RECOMMEND, {"query": "聚餐", "maxCandidates": 21}, status=400)
 

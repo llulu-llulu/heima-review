@@ -152,7 +152,11 @@ final class PublicCatalog {
                 "model", "本地索引 · 资料摘录");
     }
 
-    private Map<String, Object> recommend(String question, int type, int limit) {
+    private static final Pattern DINING = Pattern.compile("聚餐|约饭|吃饭|美食|早餐|午餐|晚餐|晚饭|餐厅|火锅|餐馆");
+
+    private Map<String, Object> recommend(String question, int selectedType, int limit) {
+        boolean dining = selectedType == 0 && DINING.matcher(question).find();
+        int type = dining ? 1 : selectedType;
         boolean wantsCoupon = question.contains("优惠") || question.contains("券");
         Set<Long> couponIds = vouchers.stream().map(v -> v.get("shopId").longValue()).collect(Collectors.toSet());
         Set<Long> hits = index.search(question, type == 0 ? null : (long) type, 20).stream()
@@ -165,7 +169,8 @@ final class PublicCatalog {
                 .sorted(Comparator.comparingInt((JsonNode s) -> s.get("score").intValue())
                         .thenComparingInt(s -> s.get("sold").intValue()).reversed())
                 .limit(limit).collect(Collectors.toList());
-        String scope = hits.isEmpty() ? "未匹配到具体店名或商圈，已放宽到当前分类。" : "根据匹配到的店铺资料筛选。";
+        String scope = hits.isEmpty() ? (dining ? "按用餐场景筛选美食类店铺。" : "按当前分类筛选样例店铺。")
+                : "根据匹配到的店铺资料筛选。";
         return Map.of("answer", picks.isEmpty() ? "当前条件下没有匹配的样例店铺。" :
                         scope + (wantsCoupon ? "仅展示有优惠券的店铺。" : "") + "按评分、销量从高到低排列。",
                 "recommendedShops", picks, "model", "本地规则推荐");

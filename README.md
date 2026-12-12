@@ -13,6 +13,7 @@
 
 <p align="center">
   <a href="#快速启动"><b>快速启动</b></a>　·　
+  <a href="docs/public-demo.md"><b>公网演示部署</b></a>　·　
   <a href="#系统架构"><b>系统架构</b></a>　·　
   <a href="#试一次店铺问答"><b>问答示例</b></a>　·　
   <a href="docs/assets/discover-mobile.jpg"><b>手机预览</b></a>　·　
@@ -52,6 +53,10 @@ Nginx 提供静态页面，把 `/api/` 请求转发到同一个 Spring Boot 应�
 > 返回秒杀订单号表示已受理。最终落库由 MySQL 条件扣减和 `(user_id, voucher_id)` 唯一索引共同约束。**已有数据库升级**请先查看[迁移步骤](docs/seckill-design.md#升级与验证)，原始示例 SQL 含删表语句。
 
 ## 快速启动
+
+**给面试官演示**可在仓库根目录执行 `docker compose -f compose.public.yaml up -d --build --wait`，访问[只读演示](http://127.0.0.1:18083/)。访客可以搜店、看笔记、查证据和试用规则推荐，无需登录或模型密钥。镜像只带示例数据。[域名、HTTPS、验收与回滚](docs/public-demo.md)
+
+**完整开发版**保留写入与登录功能，仅供本机联调。下方命令启动这个版本。
 
 安装支持 Linux 容器的 Docker Compose v2。首次启动会构建后端、创建独立数据卷，并导入示例数据。默认使用 Mock，无需模型密钥。
 
@@ -120,6 +125,6 @@ docker compose up -d --build --wait
 - [附近商户与店铺查询](hm-dianping/src/main/java/com/hmdp/controller/ShopController.java) 支持按分类分页，传入经纬度后按 Redis GEO 距离排序。
 - [探店笔记和关注动态](hm-dianping/src/main/java/com/hmdp/service/impl/BlogServiceImpl.java) 提供点赞、排行与 Feed 滚动分页。
 - [推荐服务](hm-dianping/src/main/java/com/hmdp/ai/service/RecommendationAgentService.java) 由 Java 编排工具，按评分和销量排序，附上优惠与笔记。模型负责组织表述。
-- 当前定位为本地开发和教学演示。数据按单机 Redis 设计，知识索引按应用实例刷新。管理接口权限、死信对账和生产告警仍需补充。请勿直接暴露到公网。
+- 完整开发版用于本地开发和教学演示。数据按单机 Redis 设计，知识索引按应用实例刷新。管理接口权限、死信对账和生产告警仍需补充。请勿直接暴露到公网。
 
 </details>
