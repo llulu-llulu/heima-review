@@ -77,6 +77,9 @@ def main():
     token = call("/user/login", {"phone": PHONE, "code": code})
     answer = call("/ai/shop/ask", question, token)
     assert answer["references"][0] == "shop:1" and not answer["needMoreInfo"]
+    assert "10:00-22:00" in answer["evidence"]["shop:1"]
+    rules = call("/ai/shop/ask", {"question": "103茶餐厅的代金券怎么用？", "limit": 1}, token)
+    assert rules["references"] == ["voucher:1"] and "仅限堂食" in rules["evidence"]["voucher:1"]
     empty = call("/ai/shop/ask", {"question": "火星基地的优惠券"}, token)
     assert empty["needMoreInfo"] and not empty.get("references")
     print("OK: shop lookup, login, evidence ranking and empty retrieval")

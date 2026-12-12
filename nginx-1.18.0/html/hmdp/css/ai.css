@@ -172,6 +172,8 @@ summary { cursor: pointer; font-size: 14px; color: #52626f; }
 .references { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .references > * { padding: 4px 10px; font-size: 13px; background: #f8f6ef; border-radius: 7px; }
 .references a { color: var(--deep-orange); }
+.references .evidence { width: 100%; padding: 10px 14px; font-weight: 600; }
+.references .evidence small { display: block; margin-top: 4px; font-weight: 400; line-height: 1.65; }
 pre {
   white-space: pre-wrap;
   background: var(--ink);

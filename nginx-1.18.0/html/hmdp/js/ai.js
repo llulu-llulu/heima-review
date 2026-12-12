@@ -171,7 +171,7 @@
     result.append(list);
   }
 
-  function renderReferences(references) {
+  function renderReferences(references, evidence) {
     if (!references || !references.length) return;
     const details = element("details");
     details.open = references.length <= 5;
@@ -185,12 +185,18 @@
       }
       const [, type, id, title] = match;
       const label = types[type] + (title ? " · " + title : " #" + id);
+      const excerpt = evidence && evidence[raw];
+      const container = excerpt ? element("div", null, "evidence") : list;
       if (type === "voucher") {
-        list.append(element("span", label));
+        container.append(element("span", label));
       } else {
         const link = element("a", label + " ↗");
         link.href = type + "-detail.html?id=" + id;
-        list.append(link);
+        container.append(link);
+      }
+      if (excerpt) {
+        container.append(element("small", excerpt));
+        list.append(container);
       }
     });
     details.append(element("summary", "参考来源（" + references.length + "）"), list);
@@ -217,7 +223,7 @@
     if (data.sellingPoints) result.append(element("p", data.sellingPoints.join(" · ")));
     if (data.reasons) data.reasons.forEach(reason => result.append(element("small", reason)));
     if (data.riskTips) result.append(element("small", data.riskTips.join("。")));
-    renderReferences(data.references);
+    renderReferences(data.references, data.evidence);
     const info = [
       data.model,
       data.latencyMs != null && data.latencyMs + " ms",
