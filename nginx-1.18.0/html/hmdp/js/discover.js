@@ -89,7 +89,8 @@
   let current = 0, pending = 0, serial = 0, started = 0, elapsed = 0, raf = 0;
   let playing = !motion.matches, visible = true;
   const duration = 10500;
-  const noteUrl = id => "blog-detail.html?id=" + encodeURIComponent(id);
+  const noteUrl = (id, sourcePage) => "blog-detail.html?id=" + encodeURIComponent(id) +
+    (Number.isSafeInteger(sourcePage) && sourcePage > 1 ? "&page=" + sourcePage : "");
   const isModal = () => !!document.querySelector("dialog[open]");
   function tick(now) {
     if (started) elapsed += Math.min(120, now - started);
@@ -180,7 +181,7 @@
   function toggleSave(item) {
     const removed = saved.some(s => s.id === item.id);
     if (removed) saved = saved.filter(s => s.id !== item.id);
-    else saved.unshift({id:item.id, title:item.title, img:item.img});
+    else saved.unshift({id:item.id, title:item.title, img:item.img, sourcePage:item.sourcePage});
     try { localStorage.setItem(bookmarkKey, JSON.stringify(saved)); }
     catch (_) { $("saved").querySelector("small").textContent = "当前仅在本页保留收藏"; }
     syncSaves();
@@ -194,7 +195,7 @@
     if (!saved.length) box.append(tag("p", "还没有收藏。点一下笔记上的书签，就能在这里找到它。"));
     saved.forEach(item => {
       const row = tag("div", "", "pair");
-      row.append(image(item.img), link(item.title, noteUrl(item.id)), button("close", "移除收藏", () => toggleSave(item)));
+      row.append(image(item.img), link(item.title, noteUrl(item.id, item.sourcePage)), button("close", "移除收藏", () => toggleSave(item)));
       box.append(row);
     });
   }
@@ -320,7 +321,7 @@
     if (!rows.length) return;
     $("posts").replaceChildren(...rows.map(post => {
       const card = tag("article", "", "post");
-      const url = noteUrl(post.id);
+      const url = noteUrl(post.id, post.sourcePage);
       const picture = link(null, url, "picture");
       picture.append(image(post.img, post.title));
       const save = button("bookmark", "收藏笔记", () => toggleSave(post), "circle save");
@@ -343,6 +344,7 @@
       const {data, total} = await api("/blog/hot?current=" + (page + 1));
       page++;
       data.forEach(item => {
+        item.sourcePage = page;
         item.img = String(item.images || "").split(",")[0] || stories[0].img;
         notes.set(item.id, item);
       });

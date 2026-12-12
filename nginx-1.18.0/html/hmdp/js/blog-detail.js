@@ -338,8 +338,10 @@
         catch (error) { if (token) throw error; }
       }
       if (!token) {
-        // Anonymous readers can open notes from the public first page of the hot feed.
-        const feed = await request("/blog/hot?current=1");
+        // Keep guest access on the public feed, including cards loaded after scrolling.
+        const from = Number(new URLSearchParams(location.search).get("page"));
+        const page = Number.isSafeInteger(from) && from > 1 ? from : 1;
+        const feed = await request("/blog/hot?current=" + page);
         blog = feed.find(item => String(item.id) === id);
         if (!blog) return fail("这篇笔记未在热门列表中，登录后可查看详情。", "登录后继续", login);
       }
