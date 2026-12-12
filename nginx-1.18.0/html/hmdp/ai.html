@@ -2,92 +2,150 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
-  <title>AI 本地生活助手</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 生活助手 · 黑马点评</title>
   <link rel="stylesheet" href="./css/ai.css">
+  <script src="./js/ai.js" defer></script>
 </head>
 <body>
-<div class="page">
-  <header class="top-bar">
-    <a class="back-link" href="index.html">返回首页</a>
-    <div>
-      <h1>AI 本地生活助手</h1>
-      <p>基于黑马点评店铺、博客、优惠券等数据，提供智能问答、商家文案和本地生活推荐能力。</p>
-    </div>
-    <span id="loginStatus" class="login-status">检查登录状态中</span>
-  </header>
+<!-- Local icon set. Use the same shapes for controls and their active states. -->
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <symbol id="pin" viewBox="0 0 32 36">
+    <path fill="currentColor" d="M16 36C13 33 1 23 1 15a15 15 0 1 1 30 0c0 8-12 18-15 21Z"/>
+    <path fill="#fff" d="M16 5.5c1.5 6.2 2.8 7.5 9 9-6.2 1.5-7.5 2.8-9 9-1.5-6.2-2.8-7.5-9-9 6.2-1.5 7.5-2.8 9-9Z"/>
+  </symbol>
+  <symbol id="shop" viewBox="0 0 24 24">
+    <path d="M4 12v8h16v-8M9 20v-6h6v6M3 9l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0ZM9 9l1-6m5 6-1-6"/>
+  </symbol>
+  <symbol id="compass" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9.5"/><path d="m16.5 7.5-3 6-6 3 3-6Z"/>
+  </symbol>
+  <symbol id="edit" viewBox="0 0 24 24">
+    <path d="M12 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-6M19 2l3 3-10 10-4 1 1-4Z"/>
+  </symbol>
+  <symbol id="chat" viewBox="0 0 24 24">
+    <path d="M3 20.5 4.1 16a9 9 0 1 1 4 3.7L3 21ZM8 10h8m-8 4h4"/>
+  </symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="filter" viewBox="0 0 24 24">
+    <path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/>
+  </symbol>
+  <symbol id="spark" viewBox="0 0 24 24">
+    <path d="M10 4c1.5 7 2.5 8 9 9-6.5 1-7.5 2-9 9-1-7-2-8-8-9 6-1 7-2 8-9Zm9-2v6m-3-3h6"/>
+  </symbol>
+</svg>
 
-  <section id="loginNotice" class="notice notice-warning hidden">
+<header>
+  <nav class="wrap">
+    <a href="index.html" class="brand"><svg aria-hidden="true"><use href="#pin"/></svg>黑马点评</a>
+    <span class="product">AI 生活助手</span>
+    <a href="index.html" class="home"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>返回首页</a>
+    <a id="loginStatus" class="account" href="login.html">登录</a>
+  </nav>
+</header>
+<main class="wrap">
+  <section class="hero">
     <div>
-      <strong>请先登录后使用 AI 助手</strong>
-      <p>AI 接口需要携带登录 token 才能访问。</p>
+      <h1>今天，想去<span>哪儿</span>？</h1>
+      <p>找一家好店，看看优惠，听听去过的人怎么说。</p>
     </div>
-    <a class="button button-secondary" href="login.html">去登录</a>
+    <!-- A little neighbourhood built from reusable storefront details. -->
+    <svg class="street" viewBox="0 0 530 235" aria-hidden="true">
+      <defs>
+        <g id="windows" fill="#fffbf1">
+          <path d="M0 0h6v10H0zm12 0h6v10h-6zm12 0h6v10h-6z"/>
+        </g>
+        <g id="tree">
+          <path fill="#417566" d="M3 0C-37 2-39-47-22-58c-3-29 36-45 42-9 19 9 10 27 15 33C44-15 26-1 3 0Z"/>
+          <path d="M4 45V-59M4-27l-17-16M4-11l15-19" stroke="#193c3b" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </g>
+        <g id="awning">
+          <path d="M0 0h32l-2 28H-8Z" fill="#ff5932"/>
+          <path d="M32 0h32l6 28H30Z" fill="#fff0c8"/>
+          <path d="M-8 28h38v6a19 13 0 0 1-38 0Z" fill="#d8411b"/>
+          <path d="M30 28h40v6a20 13 0 0 1-40 0Z" fill="#edcf98"/>
+        </g>
+      </defs>
+      <circle cx="346" cy="110" r="93" fill="#ffbd58"/>
+      <path fill="#f1eadd" d="M3 235v-44h40v-44h17v-16h14v16h20V75h42v74h16v-46h65v132Zm380 0V82h16V62h30v85h18v-35h29v61h36v62Z"/>
+      <use href="#windows" x="100" y="84"/><use href="#windows" x="100" y="101"/>
+      <use href="#windows" x="100" y="118"/><use href="#windows" x="395" y="90"/>
+      <use href="#windows" x="395" y="107"/>
+      <path d="M85 46q6-2 13 4 5-10 14-10m9-12q6-1 9 3 4-8 9-7M419 30q8-4 15 1 5-9 13-9" fill="none" stroke="#233747" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M5 235c18-50 45-35 51-30 3-41 68-40 68 30Zm406 0c0-61 82-75 80-24 20-11 31 5 39 24Z" fill="#acc294"/>
+      <use href="#tree" transform="translate(106 195) scale(.87)"/>
+      <use href="#tree" transform="translate(430 184) scale(1.18)"/>
+      <path fill="#efac62" d="M311 80h68v155h-68z"/>
+      <path fill="#ffdc9b" d="M146 80h213v155H146z"/>
+      <path fill="#253544" d="M135 75h255v10H135zM162 153h96v75h-96zm110 0h68v82h-68z"/>
+      <path fill="#f6a95f" d="M170 161h38v51h-38zm43 0h37v51h-37zm66 0h54v74h-54z"/>
+      <path d="M170 161h38l-38 46zm43 0h37v30zm66 0h54v47z" fill="#ffc981"/>
+      <path d="M306 155v80m-35-59h67m-142-16v14m30-14v14" stroke="#253544" stroke-width="4"/>
+      <path fill="#fff2c5" d="M187 180q9-20 18 0zm30 0q9-20 18 0Z"/>
+      <path fill="#794230" d="M292 200h4v10h-4zm23 0h4v10h-4zM157 218h106v8H157Z"/>
+      <path fill="#283d40" d="M330 105h47l13 29h-60z"/>
+      <g transform="translate(137 104) scale(1.16 1)">
+        <use href="#awning"/><use href="#awning" x="68"/><use href="#awning" x="136"/>
+      </g>
+      <rect x="211" y="55" width="87" height="42" rx="5" fill="#253544"/>
+      <path d="M222 85h65m-60-4q3-16 27-16t28 16zm27-21v5" stroke="#ffdf9f" fill="none" stroke-width="3" stroke-linecap="round"/>
+      <path d="M239 46c-11-9 9-13-1-22m17 22c-14-14 11-16-1-35m16 35c-11-9 10-14 2-23" stroke="#ff693a" stroke-width="3" stroke-linecap="round" fill="none"/>
+      <path d="M379 92h38" stroke="#243846" stroke-width="5"/>
+      <use href="#pin" x="376" y="74" width="54" height="61" color="#f65127"/>
+      <path fill="#284e44" d="M47 235c-2-26 22-38 33-28 14-16 39-14 46 6 27-5 25 16 27 22Zm355 0c-6-35 15-44 31-29 10-25 41-12 47 10 21-3 27 12 28 19Z"/>
+      <path fill="#386956" d="M177 216c-26-15-28-35-10-24-8-34 18-30 17-6 30-38 21 11 3 30Z"/>
+      <path fill="#dc592f" d="M164 210h34l-4 25h-26Z"/>
+      <path fill="#ad642b" d="M352 235l8-50h35l10 50h-6l-7-36h-25l-8 36Z"/>
+      <path fill="#293d42" d="M365 189h26l-5 36h-27Z"/>
+      <path stroke="#ffeabd" d="M370 198h13m-14 6h9m-10 6h13" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>
   </section>
 
-  <main class="content">
-    <section class="card">
-      <div class="card-title">
-        <h2>AI 聊天测试</h2>
-        <span>POST /api/ai/llm/chat</span>
+  <section class="desk" aria-label="助手工具">
+    <div role="tablist" aria-label="选择功能">
+      <button role="tab" id="tab-ask" aria-controls="ask" aria-selected="true"><svg class="icon" aria-hidden="true"><use href="#shop"/></svg>店铺问答</button>
+      <button role="tab" id="tab-agent" aria-controls="agent" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#compass"/></svg>智能推荐</button>
+      <button role="tab" id="tab-copy" aria-controls="copy" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#edit"/></svg>商家文案</button>
+      <button role="tab" id="tab-chat" aria-controls="chatbox" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#chat"/></svg>自由对话</button>
+    </div>
+    <form id="assistant">
+      <section id="ask" role="tabpanel" aria-labelledby="tab-ask">
+        <textarea name="question" id="shopQuestion" rows="2" aria-label="想了解什么店铺" placeholder="输入店名、商圈或菜名，例如「火锅」" required>103茶餐厅的营业时间是几点？</textarea>
+      </section>
+      <section id="agent" role="tabpanel" aria-labelledby="tab-agent" hidden>
+        <textarea name="query" rows="2" aria-label="描述你的需求" placeholder="告诉我你的聚餐场景或偏好">周末和朋友聚餐，推荐几家评分高的店。</textarea>
+      </section>
+      <section id="copy" role="tabpanel" aria-labelledby="tab-copy" hidden>
+        <div class="fields">
+          <label>店铺 ID<input type="number" name="shopId" value="1" min="1"></label>
+          <label>活动类型<input name="activityType" value="满减促销"></label>
+          <label>目标用户<input name="targetUser" value="年轻人"></label>
+          <label>语气风格<input name="tone" value="活泼"></label>
+        </div>
+        <textarea name="extraRequirement" rows="2" aria-label="文案补充要求" placeholder="补充要求（选填）">突出性价比，适合发朋友圈。</textarea>
+      </section>
+      <section id="chatbox" role="tabpanel" aria-labelledby="tab-chat" hidden>
+        <textarea name="prompt" rows="2" aria-label="聊天内容" placeholder="写下你的问题">帮我生成一条火锅店营销文案。</textarea>
+      </section>
+      <div id="fields" class="fields" hidden>
+        <label>数量上限（1–20）<input type="number" name="limit" min="1" max="20" value="5" required></label>
+        <label>店铺分类 ID（选填）<input type="number" name="typeId" min="1" placeholder="例：1"></label>
       </div>
-      <label for="chatPrompt">Prompt</label>
-      <textarea id="chatPrompt" rows="4">帮我生成一条火锅店营销文案</textarea>
-      <button id="chatBtn" class="button">生成回复</button>
-      <div id="chatResult" class="result empty">等待生成回复</div>
-    </section>
-
-    <section class="card">
-      <div class="card-title">
-        <h2>店铺智能问答</h2>
-        <span>POST /api/ai/shop/ask</span>
+      <div class="actions">
+        <button type="button" id="filters" aria-expanded="false" aria-controls="fields">
+          <svg class="icon" aria-hidden="true"><use href="#filter"/></svg><span>最多 5 条</span>
+        </button>
+        <a href="login.html" id="loginNotice">登录后即可使用</a>
+        <button type="submit" class="send"><span>开始问答</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
       </div>
-      <label for="shopQuestion">问题</label>
-      <textarea id="shopQuestion" rows="4">推荐一家适合晚上吃饭的火锅店</textarea>
-      <div class="form-grid">
-        <div>
-          <label for="shopLimit">返回数量</label>
-          <input id="shopLimit" type="number" min="1" max="20" value="5">
-        </div>
-        <div>
-          <label for="shopTypeId">分类 ID（可选）</label>
-          <input id="shopTypeId" type="number" min="1" placeholder="例如 1">
-        </div>
-      </div>
-      <button id="shopAskBtn" class="button">开始问答</button>
-      <div id="shopAskResult" class="result empty">等待问答结果</div>
-    </section>
-
-    <section class="card">
-      <div class="card-title">
-        <h2>商家文案生成</h2>
-        <span>POST /api/ai/merchant/copywriting</span>
-      </div>
-      <div class="form-grid">
-        <div>
-          <label for="copyShopId">店铺 ID</label>
-          <input id="copyShopId" type="number" min="1" value="1">
-        </div>
-        <div>
-          <label for="copyActivityType">活动类型</label>
-          <input id="copyActivityType" type="text" value="满减促销">
-        </div>
-        <div>
-          <label for="copyTargetUser">目标用户</label>
-          <input id="copyTargetUser" type="text" value="年轻人">
-        </div>
-        <div>
-          <label for="copyTone">语气风格</label>
-          <input id="copyTone" type="text" value="活泼">
-        </div>
-      </div>
-      <label for="copyExtraRequirement">额外要求</label>
-      <textarea id="copyExtraRequirement" rows="3">突出性价比</textarea>
-      <button id="copywritingBtn" class="button">生成文案</button>
-      <div id="copywritingResult" class="result empty">等待生成文案</div>
-    </section>
-  </main>
-</div>
-<script src="./js/ai.js"></script>
+    </form>
+  </section>
+  <section id="result" aria-live="polite" aria-atomic="true" hidden></section>
+  <section class="examples">
+    <h2><svg class="icon" aria-hidden="true"><use href="#spark"/></svg><span id="exampleTitle">你可以这样问</span></h2>
+    <div id="ideas"></div>
+  </section>
+  <footer>回答由 AI 生成，营业时间与优惠信息请以店铺公告为准。</footer>
+</main>
 </body>
 </html>

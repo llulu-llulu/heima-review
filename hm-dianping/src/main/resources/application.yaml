@@ -4,14 +4,14 @@ spring:
   application:
     name: hmdp
   datasource:
-    url: jdbc:mysql://127.0.0.1:3306/hmdp?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
-    driver-class-name: com.mysql.jdbc.Driver
-    username: root
-    password: 1234
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://127.0.0.1:3306/hmdp?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8&allowPublicKeyRetrieval=true}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${SPRING_DATASOURCE_USERNAME:hmdp}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
   redis:
-    host: 127.0.0.1
-    port: 6379
-    password: 123456
+    host: ${SPRING_REDIS_HOST:127.0.0.1}
+    port: ${SPRING_REDIS_PORT:6379}
+    password: ${SPRING_REDIS_PASSWORD:}
     lettuce:
       pool:
         max-active: 10
@@ -19,9 +19,15 @@ spring:
         min-idle: 1
         time-between-eviction-runs: 10s
   jackson:
-    default-property-inclusion: non_null # JSON处理时忽略非空字段
+    default-property-inclusion: non_null
 mybatis-plus:
-  type-aliases-package: com.hmdp.entity # 别名扫描包
-logging:
-  level:
-    com.hmdp: debug
+  type-aliases-package: com.hmdp.entity
+hmdp:
+  upload-dir: ${HMDP_UPLOAD_DIR:../nginx-1.18.0/html/hmdp/imgs}
+  ai:
+    provider: ${HMDP_AI_PROVIDER:mock}
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://127.0.0.1:11434}
+      model: ${OLLAMA_MODEL:qwen3:8b}
+      timeout-ms: ${OLLAMA_TIMEOUT_MS:30000}
+      max-concurrent: ${OLLAMA_MAX_CONCURRENT:2}

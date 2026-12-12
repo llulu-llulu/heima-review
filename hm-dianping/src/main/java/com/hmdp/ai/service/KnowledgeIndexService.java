@@ -1,112 +1,75 @@
 package com.hmdp.ai.service;
 
 import com.hmdp.ai.dto.KnowledgeDocument;
-import com.hmdp.entity.Blog;
-import com.hmdp.entity.Shop;
-import com.hmdp.entity.Voucher;
 import com.hmdp.service.IBlogService;
 import com.hmdp.service.IShopService;
 import com.hmdp.service.IVoucherService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
-import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class KnowledgeIndexService {
+
+    private static final Duration REFRESH_INTERVAL = Duration.ofMinutes(5);
+    private static final Duration RETRY_DELAY = Duration.ofSeconds(30);
+    private static final Duration MAX_AGE = Duration.ofMinutes(15);
 
     private final IShopService shopService;
     private final IVoucherService voucherService;
     private final IBlogService blogService;
+    private final Clock clock;
 
+    private ShopSearchIndex snapshot;
+    private Instant refreshAt = Instant.MIN;
+    private Instant discardAt = Instant.MIN;
+
+    @Autowired
     public KnowledgeIndexService(IShopService shopService, IVoucherService voucherService, IBlogService blogService) {
+        this(shopService, voucherService, blogService, Clock.systemUTC());
+    }
+
+    KnowledgeIndexService(IShopService shopService, IVoucherService voucherService, IBlogService blogService, Clock clock) {
         this.shopService = shopService;
         this.voucherService = voucherService;
         this.blogService = blogService;
+        this.clock = clock;
     }
 
     public List<KnowledgeDocument> rebuild() {
-        List<KnowledgeDocument> documents = new ArrayList<>();
-        shopService.list().forEach(shop -> documents.add(fromShop(shop)));
-        voucherService.list().forEach(voucher -> documents.add(fromVoucher(voucher)));
-        blogService.list().forEach(blog -> documents.add(fromBlog(blog)));
-        return documents;
+        return index(true).documents();
     }
 
     public List<KnowledgeDocument> search(String question, Long typeId, int limit) {
-        String normalizedQuestion = normalize(question);
-        return rebuild().stream()
-                .filter(document -> typeId == null || !document.getDocType().equals("shop") || document.getTags().contains("type:" + typeId))
-                .peek(document -> document.setScore(score(document, normalizedQuestion)))
-                .filter(document -> document.getScore() > 0)
-                .sorted(Comparator.comparing(KnowledgeDocument::getScore).reversed())
-                .limit(Math.max(1, Math.min(limit, 20)))
-                .collect(Collectors.toList());
+        return index(false).search(question, typeId, limit);
     }
 
-    private KnowledgeDocument fromShop(Shop shop) {
-        KnowledgeDocument document = new KnowledgeDocument();
-        document.setDocId("shop:" + shop.getId());
-        document.setDocType("shop");
-        document.setSourceId(shop.getId());
-        document.setTitle(shop.getName());
-        document.setContent(join(shop.getName(), shop.getArea(), shop.getAddress(), shop.getOpenHours(),
-                shop.getScore() == null ? null : "评分" + shop.getScore(),
-                shop.getAvgPrice() == null ? null : "人均" + shop.getAvgPrice()));
-        document.setTags(Arrays.asList("shop", "type:" + shop.getTypeId(), value(shop.getArea())));
-        return document;
-    }
-
-    private KnowledgeDocument fromVoucher(Voucher voucher) {
-        KnowledgeDocument document = new KnowledgeDocument();
-        document.setDocId("voucher:" + voucher.getId());
-        document.setDocType("voucher");
-        document.setSourceId(voucher.getId());
-        document.setTitle(voucher.getTitle());
-        document.setContent(join(voucher.getTitle(), voucher.getSubTitle(), voucher.getRules(), "shop:" + voucher.getShopId()));
-        document.setTags(Arrays.asList("voucher", "shop:" + voucher.getShopId(), "优惠"));
-        return document;
-    }
-
-    private KnowledgeDocument fromBlog(Blog blog) {
-        KnowledgeDocument document = new KnowledgeDocument();
-        document.setDocId("blog:" + blog.getId());
-        document.setDocType("blog");
-        document.setSourceId(blog.getId());
-        document.setTitle(blog.getTitle());
-        document.setContent(join(blog.getTitle(), blog.getContent(), "shop:" + blog.getShopId()));
-        document.setTags(Arrays.asList("blog", "shop:" + blog.getShopId(), "探店"));
-        return document;
-    }
-
-    private double score(KnowledgeDocument document, String normalizedQuestion) {
-        String text = normalize(join(document.getTitle(), document.getContent(), String.join(" ", document.getTags())));
-        double score = 0;
-        for (String token : normalizedQuestion.split("\\s+")) {
-            if (StringUtils.hasText(token) && text.contains(token)) {
-                score += 1;
+    // Only snapshot selection and rebuild are serialized. Queries score their own results outside the lock.
+    private synchronized ShopSearchIndex index(boolean force) {
+        Instant now = clock.instant();
+        if (!force && now.isBefore(refreshAt) && now.isBefore(discardAt)) {
+            return snapshot;
+        }
+        try {
+            ShopSearchIndex next = new ShopSearchIndex(shopService.list(), voucherService.list(), blogService.list());
+            Instant builtAt = clock.instant();
+            snapshot = next;
+            refreshAt = builtAt.plus(REFRESH_INTERVAL);
+            discardAt = builtAt.plus(MAX_AGE);
+        } catch (RuntimeException failure) {
+            Instant failedAt = clock.instant();
+            if (force || snapshot == null || !failedAt.isBefore(discardAt)) {
+                throw failure;
             }
+            refreshAt = failedAt.plus(RETRY_DELAY);
+            log.warn("Knowledge index refresh failed, using previous snapshot until {}", discardAt, failure);
         }
-        if (text.contains(normalizedQuestion)) {
-            score += 2;
-        }
-        return score;
-    }
-
-    private String join(String... values) {
-        return Arrays.stream(values).filter(StringUtils::hasText).collect(Collectors.joining(" "));
-    }
-
-    private String normalize(String value) {
-        return value == null ? "" : value.toLowerCase(Locale.ROOT).replaceAll("[，。！？,.!?]", " ").trim();
-    }
-
-    private String value(String value) {
-        return value == null ? "" : value;
+        return snapshot;
     }
 }

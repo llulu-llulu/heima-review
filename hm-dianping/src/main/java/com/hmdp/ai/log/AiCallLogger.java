@@ -22,13 +22,14 @@ public class AiCallLogger {
         callLog.setErrorMessage(response == null ? "empty response" : response.getErrorMessage());
         callLog.setEstimatedTokens(response == null ? 0L : response.getEstimatedTokens());
         callLog.setCreateTime(LocalDateTime.now());
-        log.info("ai_call requestId={}, scene={}, model={}, latencyMs={}, success={}, estimatedTokens={}",
+        log.info("ai_call requestId={}, scene={}, model={}, latencyMs={}, success={}, estimatedTokens={}, error={}",
                 callLog.getRequestId(),
                 callLog.getScene(),
                 callLog.getModel(),
                 callLog.getLatencyMs(),
                 callLog.getSuccess(),
-                callLog.getEstimatedTokens());
+                callLog.getEstimatedTokens(),
+                callLog.getErrorMessage());
         return callLog;
     }
 }

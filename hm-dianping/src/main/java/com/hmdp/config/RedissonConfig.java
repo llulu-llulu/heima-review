@@ -21,10 +21,14 @@ public class RedissonConfig {
     @Value("${spring.redis.password:}")
     private String redisPassword;
 
+    @Value("${spring.redis.database:0}")
+    private int redisDatabase;
+
     @Bean
     public RedissonClient redissonClient() {
         Config config = new Config();
         SingleServerConfig singleServerConfig = config.useSingleServer()
+                .setDatabase(redisDatabase)
                 .setAddress("redis://" + redisHost + ":" + redisPort);
         if (StringUtils.hasText(redisPassword)) {
             singleServerConfig.setPassword(redisPassword);

@@ -1,0 +1,44 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+          cache-dependency-path: hm-dianping/pom.xml
+      - run: mvn -B -ntp -f hm-dianping/pom.xml verify
+      - run: mvn -B -ntp -f hm-dianping/pom.xml -Dorder.redis.port=6379 -Dtest=OrderQueueRedisIT test
+      - run: node --check nginx-1.18.0/html/hmdp/js/ai.js
+      - run: HMDP_DB_PASSWORD=validation-only docker compose config -q
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Start fresh demo stack
+        run: |
+          echo "HMDP_DB_PASSWORD=$(openssl rand -hex 24)" > .env
+          docker compose up --build -d --wait --wait-timeout 180
+      - run: python3 scripts/smoke.py --order
+      - if: failure()
+        run: docker compose ps -a && docker compose logs --tail 50 api web
+      - if: always()
+        run: docker compose down
