@@ -1,6 +1,6 @@
-<h1 align="center">黑马点评 · AI 生活助手</h1>
+<h1 align="center">黑马点评 · 杭州探店指南</h1>
 
-<p align="center">查店、抢券、问优惠。店铺问答附上原始资料，营业时间和用券规则都能核对。</p>
+<p align="center">逛探店笔记，找附近好店。问 AI 一张代金券怎么用，点开原文核对答案。</p>
 
 <p align="center">
   <a href="https://github.com/llulu-llulu/heima-review/actions/workflows/verify.yml"><img src="https://github.com/llulu-llulu/heima-review/actions/workflows/verify.yml/badge.svg?branch=main" alt="构建与集成测试"></a>
@@ -15,14 +15,25 @@
   <a href="#快速启动"><b>快速启动</b></a>　·　
   <a href="#系统架构"><b>系统架构</b></a>　·　
   <a href="#试一次店铺问答"><b>问答示例</b></a>　·　
-  <a href="docs/assets/assistant-mobile.png"><b>手机预览</b></a>　·　
+  <a href="docs/assets/discover-mobile.jpg"><b>手机预览</b></a>　·　
   <a href="#验证与测试"><b>验证与测试</b></a>
 </p>
 
 <picture>
-  <source media="(max-width: 520px)" srcset="docs/assets/assistant-mobile.png">
-  <img width="100%" alt="黑马点评 AI 生活助手，提供店铺问答、智能推荐、商家文案和自由对话" src="docs/assets/assistant-desktop.png">
+  <source media="(max-width: 520px)" srcset="docs/assets/discover-mobile.jpg">
+  <img width="100%" alt="黑马点评发现页，杭州探店摄影封面、十类本地服务与热门笔记" src="docs/assets/discover.jpg">
 </picture>
+
+**从一篇笔记开始。** 在[发现页](http://127.0.0.1:8080/)左右滑动切换封面，打开笔记看相册，或按 `/` 搜索「103茶餐厅」。进入店铺后可以查看营业时间、展开用券规则，或带着店名跳转到 AI 助手。游客可以浏览公开笔记，收藏保存在当前浏览器。
+
+<details>
+<summary><b>看看前端怎么做</b> · WebGL 转场、交互光带和小屏适配</summary>
+
+- [发现页](nginx-1.18.0/html/hmdp/js/discover.js)支持手势、键盘和缩略图切换。[WebGL 转场](nginx-1.18.0/html/hmdp/js/cover-fx.js)不可用时仍可看原图。手机保留底部导航，笔记支持网格和列表。
+- [AI 助手](nginx-1.18.0/html/hmdp/js/filament.js)将三维曲线投影到 Canvas，随指针和工具切换变化。页面离开视野后暂停绘制。首页与助手都遵循系统的减少动态效果设置。
+- [桌面端首页](docs/assets/discover.jpg) · [手机端首页](docs/assets/discover-mobile.jpg) · [桌面端助手](docs/assets/assistant-desktop.png) · [手机端助手](docs/assets/assistant-mobile.png)
+
+</details>
 
 这个项目从黑马点评课程的登录、探店、附近商户和优惠券功能出发，围绕三个问题扩展了 Java 后端。**缓存为空时怎么查店？消费者中断后怎样补单？模型回答的优惠规则从哪来？** 下方可以沿着每条请求找到实现、测试和可复现的例子。
 
@@ -70,9 +81,14 @@ docker compose up -d --build --wait
 
 </details>
 
-打开 [AI 生活助手](http://127.0.0.1:8080/ai.html) 预览页面，或访问 [第一家店的接口](http://127.0.0.1:8080/api/shop/1) 检查服务。看到「103茶餐厅」即可确认查店链路可用。[端口调整、数据保留和故障排查 →](docs/quickstart.md)
+打开[发现页](http://127.0.0.1:8080/)浏览示例笔记，或访问 [第一家店的接口](http://127.0.0.1:8080/api/shop/1) 检查服务。看到「103茶餐厅」即可确认查店链路可用。[端口调整、数据保留和故障排查 →](docs/quickstart.md)
 
 ## 试一次店铺问答
+
+<picture>
+  <source media="(max-width: 520px)" srcset="docs/assets/assistant-mobile.png">
+  <img width="100%" alt="黑马点评 AI 生活助手，提供店铺问答、智能推荐、商家文案和自由对话" src="docs/assets/assistant-desktop.png">
+</picture>
 
 1. 在[登录页](http://127.0.0.1:8080/login.html)输入演示号码 `13800000000`，点击发送验证码。演示环境不会发送真实短信。
 2. 在仓库根目录运行 `docker compose exec redis redis-cli GET login:code:13800000000`。两分钟内将验证码填回页面。
@@ -94,7 +110,7 @@ docker compose up -d --build --wait
 | --- | --- |
 | Java 单元与接口契约测试，无需外部服务 | `mvn -B -f hm-dianping/pom.xml verify` |
 | 真实 Redis 队列测试，需独立 Redis 7 测试实例 | `mvn -f hm-dianping/pom.xml "-Dorder.redis.port=6379" -Dtest=OrderQueueRedisIT test` |
-| 已启动的 Compose 演示环境，检查查店、登录、问答和空结果 | `python scripts/smoke.py` |
+| 已启动的 Compose 演示环境，检查查店、游客笔记、登录、问答和空结果 | `python scripts/smoke.py` |
 
 在一次性的测试环境中，`python scripts/smoke.py --order` 还会创建测试券、重复提交抢购并核对数据库。预期只生成一笔匹配订单，库存从 2 变为 1。该命令会写入数据。
 
