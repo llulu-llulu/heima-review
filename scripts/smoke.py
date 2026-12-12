@@ -60,6 +60,10 @@ def main():
     for _ in range(3):
         shop = call("/shop/1")
         assert shop["name"] == "103茶餐厅"
+    notes = call("/blog/hot?current=1")
+    assert {4, 5}.issubset({note["id"] for note in notes}), "Missing featured notes in public feed"
+    assert all(note["isLike"] is False for note in notes), "Anonymous feed has personalized likes"
+    print("OK: featured notes visible to guests without a login token")
     question = {"question": "103茶餐厅的营业时间是几点？"}
     try:
         call("/ai/shop/ask", question)

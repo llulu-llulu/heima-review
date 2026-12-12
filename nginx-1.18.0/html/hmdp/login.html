@@ -1,122 +1,86 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="zh-CN">
 <head>
-  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
-  <title>黑马点评</title>
-  <!-- 引入样式 -->
-  <link rel="stylesheet" href="./css/element.css">
-  <link href="./css/main.css" rel="stylesheet">
-  <link href="./css/login.css" rel="stylesheet">
-
-  <style type="text/css">
-
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>手机登录 · 黑马点评</title>
+  <link rel="stylesheet" href="./css/login.css">
+  <script src="./js/login.js" defer></script>
 </head>
 <body>
-<div id="app">
-  <div class="login-container">
-    <div class="header">
-      <div class="header-back-btn" @click="goBack" ><i class="el-icon-arrow-left"></i></div>
-      <div class="header-title">手机号码快捷登录&nbsp;&nbsp;&nbsp;</div>
-    </div>
-    <div class="content">
-      <div class="login-form">
-        <div style="display: flex; justify-content: space-between">
-          <el-input style="width: 60%" placeholder="请输入手机号" v-model="form.phone" >
-          </el-input>
-          <el-button style="width: 38%" @click="sendCode" type="success" :disabled="disabled">{{codeBtnMsg}}</el-button>
-        </div>
-
-        <div style="height: 5px"></div>
-        <el-input placeholder="请输入验证码" v-model="form.code">
-        </el-input>
-        <div style="text-align: center; color: #8c939d;margin: 5px 0">未注册的手机号码验证后自动创建账户</div>
-        <el-button @click="login" style="width: 100%; background-color:#f63; color: #fff;">登录</el-button>
-        <div style="text-align: right; color:#333333; margin: 5px 0"><a href="/login2.html">密码登录</a></div>
-      </div>
-      <div class="login-radio">
-        <div>
-          <input type="radio" name="readed" v-model="radio" value="1">
-          <label for="readed"></label>
-        </div>
-        <div>我已阅读并同意
-          <a href="javascript:void(0)">
-          《黑马点评用户服务协议》</a>、
-          <a href="javascript:void(0)">《隐私政策》</a>
-          等，接受免除或者限制责任、诉讼管辖约定等粗体标示条款
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    <symbol id="arrow" viewBox="0 0 24 24">
+      <path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+  <main>
+    <section class="cover" aria-label="杭州美食摄影">
+      <img id="photo" src="imgs/blogs/2/6/b0756279-65da-4f2d-b62a-33f74b06454a.jpg" alt="在烛光下叉起一块脆皮烤肉" fetchpriority="high">
+      <a class="brand" href="index.html">
+        <svg aria-hidden="true" width="30" height="34" viewBox="0 0 32 36">
+          <path fill="#f45428" d="M16 36C13 33 1 23 1 15a15 15 0 1 1 30 0c0 8-12 18-15 21Z"/>
+          <path fill="#fff" d="M16 5.5c1.5 6.2 2.8 7.5 9 9-6.2 1.5-7.5 2.8-9 9-1.5-6.2-2.8-7.5-9-9 6.2-1.5 7.5-2.8 9-9Z"/>
+        </svg>
+        黑马点评
+      </a>
+      <div class="caption">
+        <div class="issue"><span>杭州</span>HANGZHOU</div>
+        <p>今天，吃点好的<span>。</span></p>
+        <div class="folio">
+          <span id="caption" aria-live="polite">01 / 03　脆皮烤肉</span>
+          <div>
+            <button type="button" id="prev" aria-label="上一张美食照片"><svg aria-hidden="true" class="back"><use href="#arrow"/></svg></button>
+            <button type="button" id="next" aria-label="下一张美食照片"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          </div>
         </div>
       </div>
+    </section>
+    <a class="home" href="index.html"><svg aria-hidden="true" class="back"><use href="#arrow"/></svg>返回首页</a>
+    <section class="access" aria-labelledby="headline">
+      <div class="card">
+        <div class="eyebrow">手机验证码登录</div>
+        <h1 id="headline">欢迎回来<span>。</span></h1>
+        <p class="note">未注册的手机号验证成功后会自动创建账号。</p>
+        <noscript>请启用 JavaScript 后登录。</noscript>
+        <form id="signIn" method="post" novalidate>
+          <label for="phone">手机号</label>
+          <div class="field">
+            <span class="prefix">+86</span>
+            <input id="phone" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel-national" placeholder="请输入 11 位手机号" required>
+          </div>
+          <label for="code">验证码</label>
+          <div class="field">
+            <input id="code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="请输入 6 位验证码" required>
+            <button id="send" type="button">发送验证码</button>
+          </div>
+          <p id="status" role="status" aria-live="polite"></p>
+          <div class="consent">
+            <label><input id="read" type="checkbox" required>我已阅读并同意</label>
+            <button type="button" id="notice">《登录与隐私说明》</button>
+          </div>
+          <button class="submit" id="submit" type="submit">
+            <span>登录</span><svg aria-hidden="true"><use href="#arrow"/></svg>
+          </button>
+        </form>
+        <div class="help">
+          <button type="button" id="help">如何获取验证码？</button>
+          <a id="password" href="login2.html">密码登录说明</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <dialog aria-labelledby="dialogTitle">
+    <h2 id="dialogTitle"></h2>
+    <div id="privacyInfo" hidden>
+      <p>服务使用手机号和验证码核验身份。首次登录会创建账号，今后使用同一个手机号即可找回自己的笔记和关注。</p>
+      <p>验证码保存在服务端的 Redis 中，2 分钟内有效。登录凭证存放在当前浏览器标签页中。在公用设备上使用后，请关闭标签页。</p>
     </div>
-  </div>
-</div>
-<script src="./js/vue.js"></script>
-<script src="./js/axios.min.js"></script>
-<!-- 引入组件库 -->
-<script src="./js/element.js"></script>
-<script src="./js/common.js"></script>
-<script src="./js/footer.js"></script>
-<script>
-
-  const app = new Vue({
-    el: "#app",
-    data: {
-      radio: "",
-      disabled: false, // 发送短信按钮
-      codeBtnMsg: "发送验证码", // 发送短信按钮提示
-      form:{
-      }
-    },
-    methods: {
-      login(){
-        if(!this.radio){
-          this.$message.error("请先确认阅读用户协议！");
-          return
-        }
-        if(!this.form.phone || !this.form.code){
-          this.$message.error("手机号和验证码不能为空！");
-          return
-        }
-        axios.post("/user/login", this.form)
-        .then(({data}) => {
-            if(data){
-              // 保存用户信息到session
-              sessionStorage.setItem("token", data);
-            }
-            // 跳转到首页
-            location.href = "/index.html"
-        })
-        .catch(err => this.$message.error(err))
-      },
-      goBack(){
-        history.back();
-      },
-      sendCode(){
-        if (!this.form.phone) {
-          this.$message.error("手机号不能为空");
-          return;
-        }
-        // 发送验证码
-        axios.post("/user/code?phone="+this.form.phone)
-          .then(() => {})
-          .catch(err => {
-            console.log(err);
-            this.$message.error(err)
-          });
-        // 禁用按钮
-        this.disabled = true;
-        // 按钮倒计时
-        let i = 60;
-        this.codeBtnMsg = (i--) + '秒后可重发'
-        let taskId = setInterval(() => this.codeBtnMsg = (i--) + '秒后可重发', 1000);
-        setTimeout(() => {
-          this.disabled = false;
-          clearInterval(taskId);
-          this.codeBtnMsg = "发送验证码";
-        }, 59000)
-      }
-    }
-  })
-</script>
+    <div id="codeInfo" hidden>
+      <p>本地演示不发送短信。填写测试号码 <b>13800000000</b> 并点击「发送验证码」，再到项目目录运行下方命令。</p>
+      <pre><code>docker compose exec redis redis-cli GET login:code:13800000000</code></pre>
+      <p>在 2 分钟内输入返回的 6 位数字。若使用其他测试号码，请同步替换命令末尾的号码。</p>
+    </div>
+    <form method="dialog"><button class="submit">知道了</button></form>
+  </dialog>
 </body>
 </html>

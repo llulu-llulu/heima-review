@@ -1,92 +1,37 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="zh-CN">
 <head>
-  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
-  <title>黑马点评</title>
-  <link href="./css/login.css" rel="stylesheet">
-  <!-- 引入样式 -->
-  <link rel="stylesheet" href="./css/element.css">
-
-  <style type="text/css">
-      .el-radio__input.is-checked .el-radio__inner {
-          border-color: #F63;
-          background: #F63;
-      }
-      .el-input__inner:focus {
-          border: 1px solid #F63;
-      }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>密码登录说明 · 黑马点评</title>
+  <link rel="stylesheet" href="./css/login.css">
+  <script src="./js/login.js" defer></script>
 </head>
 <body>
-<div id="app">
-  <div class="login-container">
-    <div class="header">
-      <div class="header-back-btn" @click="goBack"><i class="el-icon-arrow-left"></i></div>
-      <div class="header-title">密码登录&nbsp;&nbsp;&nbsp;</div>
-    </div>
-    <div class="content">
-      <div class="login-form">
-        <el-input placeholder="请输入手机号" v-model="form.phone">
-        </el-input>
-        <div style="height: 5px"></div>
-        <el-input placeholder="请输入密码" v-model="form.password">
-        </el-input>
-        <div style="text-align: center; color: #8c939d;margin: 5px 0"><a href="javascript:void(0)">忘记密码</a></div>
-        <el-button @click="login" style="width: 100%; background-color:#f63; color: #fff;">登录</el-button>
-        <div style="text-align: right; color:#333333; margin: 5px 0"><a href="/login.html">验证码登录</a></div>
+  <main>
+    <section class="cover" aria-label="杭州美食摄影">
+      <img id="photo" src="imgs/blogs/11/12/8b37d208-9414-4e78-b065-9199647bb3e3.jpg" alt="叉烧配双蛋饭">
+      <a class="brand" href="index.html">
+        <svg aria-hidden="true" width="30" height="34" viewBox="0 0 32 36">
+          <path fill="#f45428" d="M16 36C13 33 1 23 1 15a15 15 0 1 1 30 0c0 8-12 18-15 21Z"/>
+          <path fill="#fff" d="M16 5.5c1.5 6.2 2.8 7.5 9 9-6.2 1.5-7.5 2.8-9 9-1.5-6.2-2.8-7.5-9-9 6.2-1.5 7.5-2.8 9-9Z"/>
+        </svg>
+        黑马点评
+      </a>
+      <div class="caption">
+        <div class="issue"><span>杭州</span>HANGZHOU</div>
+        <p>今天，吃点好的<span>。</span></p>
       </div>
-      <div class="login-radio">
-        <div>
-          <input type="radio" name="readed" v-model="radio" value="1">
-          <label for="readed"></label>
-        </div>
-        <div>我已阅读并同意
-          <a href="javascript:void(0)">
-          《黑马点评用户服务协议》</a>、
-          <a href="javascript:void(0)">《隐私政策》</a>
-          等，接受免除或者限制责任、诉讼管辖约定等粗体标示条款
-        </div>
+    </section>
+    <a class="home" href="index.html">返回首页</a>
+    <section class="access" aria-labelledby="headline">
+      <div class="card">
+        <div class="eyebrow">密码登录说明</div>
+        <h1 id="headline">用验证码登录<span>。</span></h1>
+        <p class="note">当前版本仅支持手机验证码登录。使用原来的手机号即可登录已有账号，无需输入密码。</p>
+        <a class="submit" id="returnToCode" href="login.html">返回验证码登录</a>
       </div>
-    </div>
-  </div>
-</div>
-<script src="./js/vue.js"></script>
-<script src="./js/axios.min.js"></script>
-<!-- 引入组件库 -->
-<script src="./js/element.js"></script>
-<script src="./js/common.js"></script>
-<script>
-
-  const app = new Vue({
-    el: "#app",
-    data: {
-      radio: "",
-      form:{
-      }
-    },
-    methods: {
-      login(){
-        if(!this.radio){
-          this.$message.error("请先确认阅读用户协议！");
-          return;
-        }
-        axios.post("/user/login", this.form)
-          .then(({data}) => {
-            if(data){
-              // 保存用户信息到session
-              sessionStorage.setItem("token", data);
-            }
-            // 跳转到首页
-            location.href = "/info.html"
-          })
-          .catch(err => this.$message.error(err))
-      },
-      goBack(){
-        history.back();
-      }
-    }
-  })
-</script>
+    </section>
+  </main>
 </body>
 </html>

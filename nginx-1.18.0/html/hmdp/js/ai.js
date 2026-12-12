@@ -63,7 +63,7 @@
 
   function updateAccount() {
     const signedIn = !!getToken() && !expired;
-    $("loginStatus").href = signedIn ? "info.html" : "login.html";
+    $("loginStatus").href = signedIn ? "info.html" : "login.html?returnTo=ai.html";
     $("loginStatus").textContent = signedIn ? "个人中心" : "登录";
     $("loginNotice").hidden = signedIn;
     $("loginNotice").textContent = expired ? "请重新登录" : "登录后即可使用";
@@ -249,7 +249,7 @@
       const warning = element("div", mode.error, "warning");
       if (!getToken() || expired) {
         const link = element("a", "去登录 →");
-        link.href = "login.html";
+        link.href = "login.html?returnTo=ai.html";
         warning.append(link);
       }
       result.append(warning);
@@ -300,6 +300,30 @@
     }
   };
 
+  // Keep the active question across the same-tab login round trip, never auto-submit.
+  const draftKey = "hmdp-assistant-draft";
+  document.addEventListener("click", event => {
+    if (!event.target.closest('a[href^="login.html"]')) return;
+    const values = Object.fromEntries(new FormData(form));
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify({ current, values, time: Date.now() }));
+    } catch (_) { /* Session storage can be disabled. */ }
+  });
+  let start = tabs[0];
+  const question = new URLSearchParams(location.search).get("question");
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(draftKey) || "null");
+    sessionStorage.removeItem(draftKey);
+    if (draft && !question && getToken() && Date.now() - draft.time < 15 * 60000) {
+      start = tabs.find(t => t.getAttribute("aria-controls") === draft.current) || start;
+      for (const input of form.querySelectorAll("input,textarea")) {
+        const value = draft.values[input.name];
+        if (typeof value === "string") input.value = value;
+      }
+    }
+  } catch (_) { /* Use the default prompt. */ }
+  if (question) $("shopQuestion").value = question.slice(0, $("shopQuestion").maxLength);
+  updateFilterLabel();
   updateAccount();
-  selectTab(tabs[0]);
+  selectTab(start);
 })();
