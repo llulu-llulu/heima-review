@@ -1,101 +1,33 @@
-# 前端 AI 接入说明
+# AI 页面接入
 
-## 当前前端形态
+[AI 助手](../nginx-1.18.0/html/hmdp/ai.html) 由独立的 [JavaScript](../nginx-1.18.0/html/hmdp/js/ai.js) 和 [CSS](../nginx-1.18.0/html/hmdp/css/ai.css) 驱动，无需 Node 构建。其他业务页继续使用 Vue 和 Axios。运行页面与登录步骤见[使用说明](frontend-ai-entry.md)。
 
-项目中的前端不是 npm 工程，而是静态页面：
+## 请求
 
-```text
-nginx-1.18.0/html/hmdp
-```
-
-使用：
-
-- HTML
-- Vue
-- Axios
-- Element UI
-
-统一请求配置在：
-
-```text
-nginx-1.18.0/html/hmdp/js/common.js
-```
-
-当前 Axios 基础地址：
+Nginx 将 `/api/` 转发到 Spring MVC。页面使用 Fetch 携带原始登录令牌，在 45 秒后中止等待。示例可在已登录页面的浏览器控制台中运行。
 
 ```js
-axios.defaults.baseURL = "/api";
-```
-
-因此新增 AI 页面时，请继续使用相同请求方式，访问路径写 `/ai/**`，最终会通过 `/api/ai/**` 代理到后端。
-
-## 可新增页面
-
-建议新增独立页面，不改旧页面核心逻辑：
-
-- `ai-merchant.html`
-- `ai-shop-qa.html`
-- `ai-recommend.html`
-
-旧页面保持不变：
-
-- `login.html`
-- `index.html`
-- `shop-list.html`
-- `shop-detail.html`
-- `blog-edit.html`
-- `blog-detail.html`
-- `info.html`
-- `other-info.html`
-
-## 接口调用示例
-
-### 商家文案
-
-```js
-axios.post("/ai/merchant/copywriting", {
-  shopId: 1,
-  activityType: "新品推广",
-  targetUser: "周末聚餐用户",
-  tone: "活泼",
-  extraRequirement: "突出优惠券"
-}).then(({ data }) => {
-  console.log(data.title)
+const response = await fetch("/api/ai/shop/ask", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    authorization: sessionStorage.getItem("token")
+  },
+  body: JSON.stringify({ question: "103茶餐厅的代金券怎么用？", limit: 1 })
 })
+const result = await response.json()
+if (result.success) {
+  for (const id of result.data.references) {
+    console.log(id, result.data.evidence[id])
+  }
+}
 ```
 
-### 店铺问答
+## 响应
 
-```js
-axios.post("/ai/shop/ask", {
-  question: "推荐一家适合晚上吃饭的店",
-  typeId: 1,
-  limit: 5
-}).then(({ data }) => {
-  console.log(data.answer)
-})
-```
+- 未登录或登录过期时后端返回 HTTP 401，页面保留输入并展示登录入口。
+- `references` 保留来源顺序，`evidence` 按来源 ID 关联文本摘录。页面用 `textContent` 呈现资料和模型输出，店铺和笔记可跳转到详情页。
+- `needMoreInfo=true` 时引导用户补充店名、商圈或品类。没有命中资料时不会调用模型。
+- 「智能推荐」把数量上限写入 `maxCandidates`，问答使用 `limit`。工具栏切换不会覆盖其他工具已填写的内容。
 
-### 推荐 Agent
-
-```js
-axios.post("/ai/agent/recommend-shop", {
-  query: "帮我找一家评分高、有优惠券的店",
-  typeId: 1,
-  maxCandidates: 5
-}).then(({ data }) => {
-  console.log(data.shops)
-})
-```
-
-## 兼容性要求
-
-1. 不修改 `common.js` 的响应拦截器。
-2. 不修改旧页面已有接口调用。
-3. AI 页面只调用 `/ai/**`。
-4. AI 页面失败时展示 `errorMsg`，不要影响旧页面。
-5. 如果需要导航入口，建议新增一个独立链接，不改旧页面数据加载链路。
-
-## 本阶段处理
-
-本阶段只新增接入说明，不修改前端代码，因此不会影响旧前端页面。
+更多请求字段见 [AI 接口速查](ai-architecture.md)。

@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="570" viewBox="0 0 1200 570" role="img" aria-labelledby="title desc">
+  <title id="title">黑马点评的三条核心请求链路</title>
+  <desc id="desc">Nginx 将请求转给 Spring MVC。店铺查询使用两级缓存，秒杀经 Redis 异步落库，问答检索本地业务数据后调用可替换模型。</desc>
+  <defs>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#354654" opacity=".5"/>
+    </pattern>
+    <style>
+      text{font-family:"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;fill:#f5f7fc}
+      .mono{font-family:Consolas,"Liberation Mono",monospace}
+      .main{font-size:25px;font-weight:700}
+      .sub{font-size:19px;fill:#b5c6d4}
+      .node{fill:#203346;stroke:#354b5e;stroke-width:1.3}
+      .num{font-size:17px;font-weight:700;letter-spacing:2px}
+    </style>
+  </defs>
+  <rect width="1200" height="570" rx="26" fill="#122230"/>
+  <rect width="1200" height="570" rx="26" fill="url(#dots)"/>
+  <g transform="translate(39 32)">
+    <path fill="#ff6936" d="M17 41C12 34 0 25 0 17a17 17 0 1 1 34 0c0 9-12 18-17 24Z"/>
+    <path fill="#fff" d="M17 5q1.5 10 11 11-9.5 1-11 11-1.5-10-11-11Q15.5 15 17 5Z"/>
+  </g>
+  <text x="94" y="61" class="main">黑马点评</text>
+  <text x="224" y="59" class="mono" font-size="17" letter-spacing="2" style="fill:#99afc2">SYSTEM MAP</text>
+  <g font-size="21" font-weight="600">
+    <text x="614" y="59">Web</text>
+    <path d="M683 52h51m-6-6 6 6-6 6M916 52h51m-6-6 6 6-6 6" fill="none" stroke="#fb885d" stroke-width="2.4"/>
+    <text x="756" y="59">Nginx  /api/</text>
+    <text x="990" y="59">Spring MVC</text>
+  </g>
+  <path d="M39 100h1122M39 253h1122M39 406h1122" stroke="#344758" fill="none"/>
+  <g transform="translate(0 177)">
+    <g stroke="#74e1c8" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" transform="translate(40 -29) scale(1.12)"><path d='M3 10v11h18V10M2 10l2-7h16l2 7c0 3-5 3-5 0-1 3-5 3-5 0-2 3-5 3-5 0-1 3-5 3-5 0ZM9 21v-6h6v6'/></g>
+    <text x="84" y="-5" class="main">店铺详情</text>
+    <text x="40" y="30" class="mono" font-size="15.7" style="fill:#aec4d3">/shop/{id}</text>
+    <g transform="translate(400 0)" text-anchor="middle">
+      <rect class="node" x="-113" y="-49" width="226" height="98" rx="14"/>
+      <text class="main" y="-6" style="fill:#74e1c8">JVM 本地缓存</text>
+      <text class="sub" y="27">LRU · 2 秒</text>
+    </g>
+    <g transform="translate(724 0)" text-anchor="middle">
+      <rect class="node" x="-113" y="-49" width="226" height="98" rx="14"/>
+      <text class="main" y="-6" style="fill:#74e1c8">Redis 共享缓存</text>
+      <text class="sub" y="27">逻辑过期 · 异步重建</text>
+    </g>
+    <g transform="translate(1048 0)" text-anchor="middle">
+      <rect class="node" x="-113" y="-49" width="226" height="98" rx="14"/>
+      <text class="main" y="-6" style="fill:#74e1c8">MySQL 回源</text>
+      <text class="sub" y="27">空值短缓存</text>
+    </g>
+    <g transform="translate(562 0)">
+      <text y="-7" text-anchor="middle" font-size="17" style="fill:#74e1c8">未命中</text>
+      <path d="M-34 9h68m-8-7 8 7-8 7" fill="none" stroke="#74e1c8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(886 0)">
+      <text y="-7" text-anchor="middle" font-size="17" style="fill:#74e1c8">未命中</text>
+      <path d="M-34 9h68m-8-7 8 7-8 7" fill="none" stroke="#74e1c8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+  <g transform="translate(0 330)">
+    <g stroke="#ff9b65" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" transform="translate(40 -29) scale(1.12)"><path d='M2 5h20v5a3 3 0 0 0 0 6v4H2v-4a3 3 0 0 0 0-6ZM15 5v2m0 4v2m0 4v2'/></g>
+    <text x="84" y="-5" class="main">优惠券秒杀</text>
+    <text x="40" y="30" class="mono" font-size="15.7" style="fill:#aec4d3">/voucher-order/seckill/{id}</text>
+    <g transform="translate(400 0)" text-anchor="middle">
+      <rect class="node" x="-113" y="-49" width="226" height="98" rx="14"/>
+      <text class="main" y="-6" style="fill:#ff9b65">活动校验 + Lua</text>
+      <text class="sub" y="27">预扣库存 · 一人一单</text>
+    </g>
+    <g transform="translate(724 0)" text-anchor="middle">
+      <rect class="node" x="-113" y="-49" width="226" height="98" rx="14"/>
+      <text class="main" y="-6" style="fill:#ff9b65">Redis 异步队列</text>
+      <text class="sub" y="27">租约 · 重试 · 死信</text>
+    </g>
+    <g transform="translate(1048 0)" text-anchor="middle">
+      <rect class="node" x="-113" y="-49" width="226" height="98" rx="14"/>
+      <text class="main" y="-6" style="fill:#ff9b65">MySQL 事务</text>
+      <text class="sub" y="27">条件扣减 · 唯一索引</text>
+    </g>
+    <g transform="translate(562 0)">
+      <text y="-7" text-anchor="middle" font-size="17" style="fill:#ff9b65">入队</text>
+      <path d="M-34 9h68m-8-7 8 7-8 7" fill="none" stroke="#ff9b65" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(886 0)">
+      <text y="-7" text-anchor="middle" font-size="17" style="fill:#ff9b65">消费</text>
+      <path d="M-34 9h68m-8-7 8 7-8 7" fill="none" stroke="#ff9b65" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+  <g transform="translate(0 483)">
+    <g stroke="#a9b6ff" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" transform="translate(40 -29) scale(1.12)"><path d='M3 20l1-5a9 9 0 1 1 5 4ZM12 5q.4 5 5 6-4.5.5-5 5-.5-4.5-5-5 4.5-.6 5-6Z'/></g>
+    <text x="84" y="-5" class="main">店铺问答</text>
+    <text x="40" y="30" class="mono" font-size="15.7" style="fill:#aec4d3">/ai/shop/ask</text>
+    <g transform="translate(400 0)" text-anchor="middle">
+      <rect class="node" x="-113" y="-49" width="226" height="98" rx="14"/>
+      <text class="main" y="-6" style="fill:#a9b6ff">店铺 / 券 / 笔记</text>
+      <text class="sub" y="27">MySQL 业务数据</text>
+    </g>
+    <g transform="translate(724 0)" text-anchor="middle">
+      <rect class="node" x="-113" y="-49" width="226" height="98" rx="14"/>
+      <text class="main" y="-6" style="fill:#a9b6ff">中文倒排索引</text>
+      <text class="sub" y="27">按需更新 · 分类过滤</text>
+    </g>
+    <g transform="translate(1048 0)" text-anchor="middle">
+      <rect class="node" x="-113" y="-49" width="226" height="98" rx="14"/>
+      <text class="main" y="-6" style="fill:#a9b6ff">Mock / Ollama</text>
+      <text class="sub" y="27">回答附来源 ID</text>
+    </g>
+    <g transform="translate(562 0)">
+      <text y="-7" text-anchor="middle" font-size="17" style="fill:#a9b6ff">建索引</text>
+      <path d="M-34 9h68m-8-7 8 7-8 7" fill="none" stroke="#a9b6ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(886 0)">
+      <text y="-7" text-anchor="middle" font-size="17" style="fill:#a9b6ff">有证据</text>
+      <path d="M-34 9h68m-8-7 8 7-8 7" fill="none" stroke="#a9b6ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>
