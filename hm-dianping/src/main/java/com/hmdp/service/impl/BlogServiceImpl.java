@@ -1,7 +1,6 @@
 package com.hmdp.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.util.BooleanUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hmdp.dto.Result;
@@ -122,13 +121,13 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     }
 
     private void isBlogLiked(Blog blog) {
-        Long userId = UserHolder.getUser().getId();
-        if (userId == null) {
+        UserDTO viewer = UserHolder.getUser();
+        if (viewer == null || viewer.getId() == null) {
+            blog.setIsLike(false);
             return;
         }
         String key = BLOG_LIKED_KEY + blog.getId();
-        Boolean isMember = stringRedisTemplate.opsForZSet().score(key, userId.toString()) != null;
-        blog.setIsLike(BooleanUtil.isTrue(isMember));
+        blog.setIsLike(stringRedisTemplate.opsForZSet().score(key, viewer.getId().toString()) != null);
     }
 
     @Override
@@ -184,8 +183,8 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
 
     private void queryBlogUser(Blog blog) {
         Long userId = blog.getUserId();
-        User user = userService.getById(userId);
-        blog.setName(user.getNickName());
-        blog.setIcon(user.getIcon());
+        User user = userId == null ? null : userService.getById(userId);
+        blog.setName(user == null ? "匿名用户" : user.getNickName());
+        blog.setIcon(user == null ? null : user.getIcon());
     }
 }

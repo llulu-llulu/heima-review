@@ -1,164 +1,77 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="zh-CN">
 <head>
-  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
-  <title>黑马点评</title>
-  <!-- 引入样式 -->
-  <link rel="stylesheet" href="./css/element.css">
-
-  <link href="./css/shop-list.css" rel="stylesheet">
-  <link href="./css/main.css" rel="stylesheet">
-
-  <style type="text/css">
-
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>店铺指南 · 黑马点评</title>
+  <link rel="stylesheet" href="./css/shop-guide.css">
+  <link rel="stylesheet" href="./css/shop-list.css">
+  <script defer src="./js/vue.js"></script>
+  <script defer src="./js/shop-guide.js"></script>
+  <script defer src="./js/shop-list.js"></script>
 </head>
 <body>
-<div id="app">
-  <div class="header">
-    <div class="header-back-btn" @click="goBack"><i class="el-icon-arrow-left"></i></div>
-    <div class="header-title">{{typeName}}</div>
-    <div class="header-search">
-      <i class="el-icon-search"></i>
+<div id="app" v-cloak>
+  <guide-bar section="店铺指南"></guide-bar>
+  <main class="wrap">
+    <div class="masthead">
+      <div>
+        <div class="kicker">Hangzhou / City guide</div>
+        <h1>{{query ? '「' + query + '」' : '杭州' + typeName}}<span>.</span></h1>
+      </div>
+      <form role="search" action="shop-list.html">
+        <input type="search" v-model="search" name="q" aria-label="按店名搜索所有分类" placeholder="搜索店名" required maxlength="60">
+        <button aria-label="搜索店铺"><guide-icon name="search"></guide-icon></button>
+      </form>
     </div>
-  </div>
-  <div class="sort-bar">
-    <div class="sort-item">
-      <el-dropdown trigger="click" @command="handleCommand">
-      <span class="el-dropdown-link">
-        {{typeName}}<i class="el-icon-arrow-down el-icon--right"></i>
-      </span>
-        <el-dropdown-menu slot="dropdown">
-          <el-dropdown-item v-for="t in types" :key="t.id" :command="t">
-            {{t.name}}
-          </el-dropdown-item>
-        </el-dropdown-menu>
-      </el-dropdown>
-    </div>
-    <div class="sort-item" @click="sortAndQuery('')">
-      距离 <i class="el-icon-arrow-down el-icon--right"></i>
-    </div>
-    <div class="sort-item" @click="sortAndQuery('comments')">
-      人气 <i class="el-icon-arrow-down el-icon--right"></i>
-    </div>
-    <div class="sort-item" @click="sortAndQuery('score')">
-      评分 <i class="el-icon-arrow-down el-icon--right"></i>
-    </div>
-  </div>
-  <div class="shop-list" @scroll="onScroll">
-    <div class="shop-box" v-for="s in shops" :key="s.id" @click="toDetail(s.id)">
-      <div class="shop-img"><img :src="s.images" alt=""></div>
-      <div class="shop-info">
-        <div class="shop-title shop-item">{{s.name}}</div>
-        <div class="shop-rate shop-item" >
-          <el-rate
-              disabled v-model="s.score/10"
-              text-color="#F63"
-              show-score
-          ></el-rate>
-          <span>{{s.comments}}条</span>
-        </div>
-        <div class="shop-area shop-item">
-          <span>{{s.area}}</span>
-          <span v-if="s.distance">{{s.distance < 1000 ? s.distance.toFixed(1) + 'm' : (s.distance/1000).toFixed(1) + 'km'}}</span>
-        </div>
-        <div class="shop-avg shop-item">￥{{s.avgPrice}}/人</div>
-        <div class="shop-address shop-item">
-          <i class="el-icon-map-location"></i>
-          <span>{{s.address}}</span>
-        </div>
+    <nav aria-label="切换分类" class="category">
+      <a v-for="t in types" :key="t.id" :href="typeUrl(t)" :aria-current="!query && t.id === typeId ? 'page' : null">{{t.name}}</a>
+    </nav>
+    <div class="tools">
+      <div class="sort" role="group" aria-label="排序">
+        <button v-for="s in choices" :key="s.id" @click="choose(s.id)" :aria-pressed="sort===s.id">{{s.label}}</button>
+      </div>
+      <div class="toggle" role="group" aria-label="浏览布局">
+        <button @click="compact=false" :aria-pressed="!compact" aria-label="网格"><guide-icon name="grid"></guide-icon></button>
+        <button @click="compact=true" :aria-pressed="compact" aria-label="列表"><guide-icon name="list"></guide-icon></button>
       </div>
     </div>
-  </div>
+    <p class="context muted" v-if="sort==='distance'">{{customPoint ? '指定坐标' : '杭州拱宸桥参考点'}}周边 5 公里 · 距离由近至远</p>
+    <p class="context muted" v-else-if="sort!=='default' && !done">依据已加载店铺排序，加载更多后会更新顺序。</p>
+    <p class="context muted" v-if="typeError">{{typeError}} <button @click="fetchTypes">重试</button></p>
+    <div class="grid" :class="{ compact }" :aria-busy="busy">
+      <a class="shop" v-for="(row,i) in sorted" :key="row.id" :href="'shop-detail.html?id='+row.id">
+        <shop-cover :shop="row" :src="row.photos[0]" @broken="row.photos.shift()"></shop-cover>
+        <div class="info">
+          <div class="meta">
+            <span class="rating"><guide-icon name="star"></guide-icon>{{score(row)}}</span>
+            <span>{{row.comments || 0}} 条评价</span>
+            <span v-if="row.avgPrice != null" class="cost">¥{{row.avgPrice}} / 人</span>
+          </div>
+          <h2>{{row.name}}</h2>
+          <div class="place">
+            <guide-icon name="pin"></guide-icon>
+            <span>{{row.area || row.address || '杭州'}}</span>
+            <span v-if="row.distance!=null"> · {{distance(row.distance)}}</span>
+          </div>
+          <p class="address">{{row.address}}</p>
+        </div>
+        <guide-icon name="diagonal" class="open"></guide-icon>
+      </a>
+    </div>
+    <div v-if="error" class="message" role="alert"><h2>{{error}}</h2><button @click="load" class="action">重新加载</button></div>
+    <div v-else-if="!shops.length && done" class="message">
+      <h2>{{sort==='distance' ? '附近没有找到店铺' : '没有找到匹配的店铺'}}</h2>
+      <button v-if="sort==='distance'" class="action" @click="choose('default')">查看同类全部店铺</button>
+      <a v-else class="action" href="shop-list.html">浏览杭州美食</a>
+    </div>
+    <div v-show="!error && (shops.length || !done)" class="pager" ref="pager" role="status">
+      <span class="muted" v-if="busy">正在查找店铺…</span>
+      <span class="muted" v-else-if="done">已显示全部 {{shops.length}} 家店铺</span>
+      <button v-else class="inline" @click="load">加载更多<guide-icon name="plus"></guide-icon></button>
+    </div>
+  </main>
+  <footer class="wrap"><a href="index.html">黑马点评 · 杭州</a><a href="#app">回到顶部 ↑</a></footer>
 </div>
-<script src="./js/vue.js"></script>
-<script src="./js/axios.min.js"></script>
-<!-- 引入组件库 -->
-<script src="./js/element.js"></script>
-<script src="./js/common.js"></script>
-<script>
-
-  const app = new Vue({
-    el: "#app",
-    data: {
-      util,
-      isReachBottom: false,
-      types: [], // 类型列表
-      shops: [], // 商店列表
-      typeName: "",
-      params:{
-        typeId: 0,
-        current: 1,
-        sortBy: "",
-        x: 120.149993, // 经度
-        y: 30.334229 // 纬度
-      }
-    },
-    created() {
-      // 获取参数
-      this.params.typeId = util.getUrlParam("type");
-      this.typeName = util.getUrlParam("name");
-      // 查询类型
-      this.queryTypes();
-      // 查询商店
-      this.queryShops();
-    },
-    methods: {
-      queryTypes() {
-        axios.get("/shop-type/list")
-          .then(({data}) => {
-            this.types = data;
-          })
-          .catch(err => {
-            console.log(err);
-            this.$message.error(err)
-          })
-      },
-      queryShops() {
-        axios.get("/shop/of/type", {
-            params: this.params
-          })
-          .then(({data}) => {
-            if (!data) {
-              return
-            }
-            data.forEach(s => s.images = s.images.split(',')[0]);
-            this.shops = this.shops.concat(data);
-          })
-          .catch(err => {
-            console.log(err);
-            this.$message.error(err)
-          })
-      },
-      handleCommand(t) {
-        location.href = "/shop-list.html?type="+t.id+"&name="+t.name;
-      },
-      sortAndQuery(sortBy) {
-        this.params.sortBy = sortBy;
-        this.queryShops();
-      },
-      goBack() {
-        history.back();
-      },
-      toDetail(id) {
-        location.href = "/shop-detail.html?id="+id
-      },
-      onScroll(e) {
-        let scrollTop = e.target.scrollTop;
-        let offsetHeight = e.target.offsetHeight;
-        let scrollHeight = e.target.scrollHeight;
-        if(scrollTop + offsetHeight + 1 > scrollHeight && !this.isReachBottom){
-          this.isReachBottom = true
-          console.log("触底")
-          this.params.current++
-          this.queryShops(this.params.current, 5);
-        }else{
-          this.isReachBottom = false
-        }
-      },
-    }
-  })
-</script>
 </body>
 </html>

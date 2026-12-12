@@ -24,7 +24,12 @@ jobs:
           cache-dependency-path: hm-dianping/pom.xml
       - run: mvn -B -ntp -f hm-dianping/pom.xml verify
       - run: mvn -B -ntp -f hm-dianping/pom.xml -Dorder.redis.port=6379 -Dtest=OrderQueueRedisIT test
-      - run: node --check nginx-1.18.0/html/hmdp/js/ai.js
+      - name: Check browser scripts
+        working-directory: nginx-1.18.0/html/hmdp/js
+        run: |
+          for script in ai filament blog-detail discover cover-fx login shop-guide shop-list shop-detail; do
+            node --check "$script.js"
+          done
       - run: HMDP_DB_PASSWORD=validation-only docker compose config -q
   smoke:
     runs-on: ubuntu-latest

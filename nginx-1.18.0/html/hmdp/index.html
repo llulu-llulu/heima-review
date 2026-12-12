@@ -1,158 +1,124 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="zh-CN">
 <head>
-  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
-  <title>黑马点评</title>
-  <!-- 引入样式 -->
-  <link rel="stylesheet" href="./css/element.css">
-
-  <link href="./css/index.css" rel="stylesheet">
-  <link href="./css/main.css" rel="stylesheet">
-
-  <style type="text/css">
-      .el-input__inner {
-          border-radius: 20px;
-      }
-      .ai-entry {
-          position: fixed;
-          right: 12px;
-          bottom: 72px;
-          z-index: 20;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          min-width: 74px;
-          height: 34px;
-          padding: 0 12px;
-          border-radius: 18px;
-          color: #fff;
-          background: #ff6633;
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-          font-size: 13px;
-          text-decoration: none;
-      }
-  </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#191916">
+  <title>黑马点评 · 杭州城市指南</title>
+  <link rel="preload" as="image" href="imgs/blogs/2/6/b0756279-65da-4f2d-b62a-33f74b06454a.jpg">
+  <link href="css/index.css" rel="stylesheet">
+  <script src="js/cover-fx.js" defer></script>
+  <script src="js/discover.js" defer></script>
 </head>
 <body>
-<div id="app">
-  <div class="search-bar">
-    <div class="city-btn">杭州 <i class="el-icon-arrow-down"></i></div>
-    <div class="search-input">
-      <el-input size="mini" placeholder="请输入商户名、地点">
-        <i slot="prefix" class="el-input__icon el-icon-search"></i>
-      </el-input>
+<svg class="symbols" width="0" height="0" aria-hidden="true">
+  <symbol id="hm-pin" viewBox="0 0 32 36"><path fill="currentColor" d="M16 36C13 33 1 23 1 15a15 15 0 1 1 30 0c0 8-12 18-15 21Z"/><path fill="#fff" d="M16 5.5c1.5 6.2 2.8 7.5 9 9-6.2 1.5-7.5 2.8-9 9-1.5-6.2-2.8-7.5-9-9 6.2-1.5 7.5-2.8 9-9Z"/></symbol>
+  <symbol id="hm-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="hm-star" viewBox="0 0 24 24"><path d="M10 4Q11 12 19 13 11 14 10 22 9 14 1 13 9 12 10 4ZM19 1v7m-3.5-3.5h7"/></symbol>
+  <symbol id="hm-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></symbol>
+  <symbol id="hm-bookmark" viewBox="0 0 24 24"><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.5L5 21Z"/></symbol>
+  <symbol id="hm-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="hm-go" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></symbol>
+  <symbol id="hm-heart" viewBox="0 0 24 24"><path d="M12 21C10 19 2 14 2 8.5A5.4 5.4 0 0 1 12 6a5.4 5.4 0 0 1 10 2.5c0 5.5-8 10.5-10 12.5Z"/></symbol>
+  <symbol id="hm-close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  <symbol id="hm-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="hm-add" viewBox="0 0 24 24"><path d="M12 4v16m-8-8h16"/></symbol>
+  <symbol id="hm-location" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></symbol>
+  <symbol id="hm-grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></symbol>
+  <symbol id="hm-list" viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></symbol>
+  <symbol id="hm-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
+  <symbol id="hm-play" viewBox="0 0 24 24"><path d="m7 4 12 8-12 8Z" fill="currentColor"/></symbol>
+</svg>
+<a class="jump" href="#notes">跳至探店笔记</a>
+<header id="masthead">
+  <div class="wrap top">
+    <a class="brand" href="index.html"><svg class="ic ic-pin" aria-hidden="true"><use href="#hm-pin"/></svg>黑马点评</a>
+    <a class="city" href="shop-list.html?type=1&near=1" title="浏览杭州附近美食"><svg class="ic ic-location" aria-hidden="true"><use href="#hm-location"/></svg>杭州</a>
+    <nav aria-label="主导航">
+      <a class="active" href="#cover">发现</a>
+      <a href="#notes">探店笔记</a>
+      <a href="ai.html"><svg class="ic ic-star" aria-hidden="true"><use href="#hm-star"/></svg>AI 助手</a>
+    </nav>
+    <div class="utilities">
+      <button id="showSearch" aria-label="搜索商户" aria-haspopup="dialog"><svg class="ic ic-search" aria-hidden="true"><use href="#hm-search"/></svg><span>搜索</span><kbd>/</kbd></button>
+      <button id="showSaved" aria-label="收藏的笔记" title="收藏的笔记" aria-haspopup="dialog"><svg class="ic ic-bookmark" aria-hidden="true"><use href="#hm-bookmark"/></svg></button>
+      <a href="login.html?returnTo=index.html" id="account"><svg class="ic ic-user" aria-hidden="true"><use href="#hm-user"/></svg><span>登录</span></a>
+      <a class="publish" id="publish" href="blog-edit.html"><svg class="ic ic-add" aria-hidden="true"><use href="#hm-add"/></svg>写笔记</a>
     </div>
-    <div class="header-icon" @click="toPage(4)"><i class="el-icon-user"></i></div>
   </div>
-  <div class="type-list">
-    <div class="type-box" v-for="t in types" :key="t.id" @click="toShopList(t.id, t.name)">
-      <div class="type-view"><img :src="'/imgs/' + t.icon" alt=""></div>
-      <div class="type-text">{{t.name}}</div>
+</header>
+<main>
+  <section id="cover" aria-roledescription="轮播" aria-label="杭州精选笔记">
+    <div class="stage" aria-hidden="true">
+      <img id="still" src="imgs/blogs/2/6/b0756279-65da-4f2d-b62a-33f74b06454a.jpg" alt="" fetchpriority="high">
+      <canvas id="lens"></canvas>
     </div>
-  </div>
-  <div class="blog-list" @scroll="onScroll">
-    <div class="blog-box" v-for="b in blogs" :key="b.id">
-      <div class="blog-img" @click="toBlogDetail(b)"><img :src="b.img" alt=""></div>
-      <div class="blog-title">{{b.title}}</div>
-      <div class="blog-foot">
-        <div class="blog-user-icon"><img :src="b.icon || '/imgs/icons/default-icon.png'" alt=""></div>
-        <div class="blog-user-name">{{b.name}}</div>
-        <div class="blog-liked" @click="addLike(b)">
-          <svg t="1646634642977" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="2187" width="14" height="14">
-            <path d="M160 944c0 8.8-7.2 16-16 16h-32c-26.5 0-48-21.5-48-48V528c0-26.5 21.5-48 48-48h32c8.8 0 16 7.2 16 16v448zM96 416c-53 0-96 43-96 96v416c0 53 43 96 96 96h96c17.7 0 32-14.3 32-32V448c0-17.7-14.3-32-32-32H96zM505.6 64c16.2 0 26.4 8.7 31 13.9 4.6 5.2 12.1 16.3 10.3 32.4l-23.5 203.4c-4.9 42.2 8.6 84.6 36.8 116.4 28.3 31.7 68.9 49.9 111.4 49.9h271.2c6.6 0 10.8 3.3 13.2 6.1s5 7.5 4 14l-48 303.4c-6.9 43.6-29.1 83.4-62.7 112C815.8 944.2 773 960 728.9 960h-317c-33.1 0-59.9-26.8-59.9-59.9v-455c0-6.1 1.7-12 5-17.1 69.5-109 106.4-234.2 107-364h41.6z m0-64h-44.9C427.2 0 400 27.2 400 60.7c0 127.1-39.1 251.2-112 355.3v484.1c0 68.4 55.5 123.9 123.9 123.9h317c122.7 0 227.2-89.3 246.3-210.5l47.9-303.4c7.8-49.4-30.4-94.1-80.4-94.1H671.6c-50.9 0-90.5-44.4-84.6-95l23.5-203.4C617.7 55 568.7 0 505.6 0z" p-id="2188" :fill="b.isLike ? '#ff6633' : '#82848a'"></path>
-          </svg>
-          {{b.liked}}
+    <div class="wrap spread">
+      <div class="story" aria-live="polite" aria-atomic="true">
+        <div class="kicker"><span>本期精选</span><b></b><em id="category">西餐</em></div>
+        <h1><span id="lineA">花园里的</span><span id="lineB">战斧牛排</span></h1>
+        <p id="summary">延安路的花园餐厅，藏着一顿炭火与鲜花相伴的晚餐。</p>
+        <div class="actions">
+          <a id="read" href="blog-detail.html?id=4">阅读笔记 <svg class="ic ic-go" aria-hidden="true"><use href="#hm-go"/></svg></a>
+          <button id="favorite" class="circle" aria-label="收藏这篇笔记" aria-pressed="false"><svg class="ic ic-bookmark" aria-hidden="true"><use href="#hm-bookmark"/></svg></button>
+        </div>
+      </div>
+      <div class="deck">
+        <div class="pager">
+          <button id="prev" class="circle" aria-label="上一张"><svg class="ic ic-arrow" aria-hidden="true"><use href="#hm-arrow"/></svg></button>
+          <button id="next" class="circle" aria-label="下一张"><svg class="ic ic-arrow" aria-hidden="true"><use href="#hm-arrow"/></svg></button>
+          <span id="no">01</span><span class="track"><i id="elapsed"></i></span><span class="count">03</span>
+          <button id="playing" aria-label="暂停轮播"><svg class="ic ic-pause" aria-hidden="true"><use href="#hm-pause"/></svg></button>
+        </div>
+        <div class="thumbnails" aria-label="选择封面">
+          <button type="button" aria-label="查看花园里的战斧牛排" aria-pressed="true"><img src="imgs/blogs/2/6/b0756279-65da-4f2d-b62a-33f74b06454a.jpg" alt=""></button>
+          <button type="button" aria-label="查看港式茶餐厅" aria-pressed="false"><img src="imgs/blogs/11/12/8b37d208-9414-4e78-b065-9199647bb3e3.jpg" alt=""></button>
+          <button type="button" aria-label="查看周末骑马" aria-pressed="false"><img src="imgs/blogs/blog1.jpg" alt=""></button>
         </div>
       </div>
     </div>
+  </section>
+  <div class="wrap">
+    <nav class="types" id="types" aria-label="商户分类"></nav>
+    <section id="notes">
+      <div class="section-head">
+        <h2>探店笔记</h2>
+        <div class="sort">
+          <button aria-pressed="true" id="popular">热门</button>
+          <button aria-pressed="false" id="recent">最近发布</button>
+        </div>
+        <div class="switch">
+          <button id="grid" aria-label="网格视图" aria-pressed="true"><svg class="ic ic-grid" aria-hidden="true"><use href="#hm-grid"/></svg></button>
+          <button id="list" aria-label="列表视图" aria-pressed="false"><svg class="ic ic-list" aria-hidden="true"><use href="#hm-list"/></svg></button>
+        </div>
+      </div>
+      <div id="posts" aria-live="polite"></div>
+      <button id="more" hidden>更多笔记 <svg class="ic ic-down" aria-hidden="true"><use href="#hm-down"/></svg></button>
+    </section>
+    <footer><a class="brand" href="#cover"><svg class="ic ic-pin" aria-hidden="true"><use href="#hm-pin"/></svg>黑马点评</a><a href="ai.html">问问 AI <svg class="ic ic-go" aria-hidden="true"><use href="#hm-go"/></svg></a></footer>
   </div>
-  <a href="ai.html" class="ai-entry">AI 助手</a>
-  <foot-bar :active-btn="1"></foot-bar>
-</div>
-<script src="./js/vue.js"></script>
-<script src="./js/axios.min.js"></script>
-<!-- 引入组件库 -->
-<script src="./js/element.js"></script>
-<script src="./js/common.js"></script>
-<script src="./js/footer.js"></script>
-<script>
-
-  const app = new Vue({
-    el: "#app",
-    data: {
-      isReachBottom: false,
-      types: [], // 类型列表
-      blogs: [], // 播客列表
-      current: 1,// blog的页码
-    },
-    created() {
-      // 查询类型
-      this.queryTypes();
-      this.queryHotBlogsScroll();
-    },
-    methods: {
-      queryTypes() {
-        axios.get("/shop-type/list")
-          .then(({data}) => {
-            this.types = data;
-          })
-          .catch(err => {
-            this.$message.error(err)
-          })
-      },
-      queryHotBlogsScroll() {
-        axios.get("/blog/hot?current=" + this.current)
-          .then(({data}) => {
-            data.forEach(b => b.img = b.images.split(",")[0]);
-            this.blogs = this.blogs.concat(data);
-          })
-          .catch(err => {
-            this.$message.error(err)
-          })
-      },
-      addLike(b) {
-        axios.put("/blog/like/" +b.id)
-          .then(({data}) => {
-            this.queryBlogById(b)
-          })
-          .catch(err => {
-            this.$message.error(err)
-          })
-      },
-      queryBlogById(b) {
-        axios.get("/blog/" + b.id)
-          .then(({data}) => {
-            b.liked = data.liked;
-            b.isLike = data.isLike;
-          })
-          .catch(() => {
-            this.$message.error
-            b.liked ++;
-          })
-      },
-      onScroll(e) {
-        let scrollTop = e.target.scrollTop;
-        let offsetHeight = e.target.offsetHeight;
-        let scrollHeight = e.target.scrollHeight;
-        if (scrollTop + offsetHeight > scrollHeight && !this.isReachBottom) {
-          this.isReachBottom = true
-
-          // 再次查询下一页数据
-          this.current++;
-          this.queryHotBlogsScroll();
-        } else {
-          this.isReachBottom = false
-        }
-      },
-      toShopList(id, name) {
-        location.href = "/shop-list.html?type=" + id + "&name=" + name
-      },
-      toBlogDetail(b) {
-        location.href = "/blog-detail.html?id=" + b.id
-      }
-    }
-  })
-</script>
+</main>
+<nav class="mobile" aria-label="快捷访问">
+  <a href="#cover"><svg class="ic ic-location" aria-hidden="true"><use href="#hm-location"/></svg>发现</a>
+  <a href="ai.html"><svg class="ic ic-star" aria-hidden="true"><use href="#hm-star"/></svg>AI 助手</a>
+  <a href="blog-edit.html" id="mobilePost" aria-label="写笔记"><svg class="ic ic-add" aria-hidden="true"><use href="#hm-add"/></svg></a>
+  <button id="mobileSaved"><svg class="ic ic-bookmark" aria-hidden="true"><use href="#hm-bookmark"/></svg>收藏</button>
+  <a href="login.html?returnTo=index.html" id="mobileAccount"><svg class="ic ic-user" aria-hidden="true"><use href="#hm-user"/></svg>我的</a>
+</nav>
+<dialog id="finder" aria-labelledby="searchLabel">
+  <div class="modal-head"><h2 id="searchLabel">在杭州找店</h2><button data-close aria-label="关闭搜索"><svg class="ic ic-close" aria-hidden="true"><use href="#hm-close"/></svg></button></div>
+  <form id="searchForm">
+    <svg class="ic ic-search" aria-hidden="true"><use href="#hm-search"/></svg><input type="search" id="query" placeholder="搜索店名，如「火锅」" maxlength="64" required autocomplete="off" aria-label="输入商户关键词">
+    <button type="submit">搜索</button>
+  </form>
+  <div id="matches" aria-live="polite"></div>
+  <a class="ask" id="ask" href="ai.html"><svg class="ic ic-star" aria-hidden="true"><use href="#hm-star"/></svg> 想按商圈、口味找店？问问 AI <svg class="ic ic-go" aria-hidden="true"><use href="#hm-go"/></svg></a>
+</dialog>
+<dialog id="saved" aria-labelledby="savedTitle">
+  <div class="modal-head"><h2 id="savedTitle">收藏的笔记</h2><button data-close aria-label="关闭收藏"><svg class="ic ic-close" aria-hidden="true"><use href="#hm-close"/></svg></button></div>
+  <div id="collection"></div>
+  <small>收藏保存在当前浏览器</small>
+</dialog>
+<div id="toast" role="status"></div>
 </body>
 </html>
