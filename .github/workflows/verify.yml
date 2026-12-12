@@ -47,3 +47,27 @@ jobs:
         run: docker compose ps -a && docker compose logs --tail 50 api web
       - if: always()
         run: docker compose down
+  public-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate a stand-alone public build
+        run: |
+          node --check nginx-1.18.0/html/hmdp/js/public-demo.js
+          docker compose -f compose.public.yaml config -q
+          docker run --rm --network none -v "$PWD/deploy/public/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+      - name: Start the isolated catalog and web containers
+        run: docker compose -f compose.public.yaml up -d --build --wait --wait-timeout 100
+      - name: Check isolation and exercise the public contract
+        run: |
+          docker compose -f compose.public.yaml exec -T web nginx -t
+          docker compose -f compose.public.yaml exec -T catalog sh -ec 'test "$(id -u)" != 0 && test ! -e classes/application.yaml && test ! -e classes/db && test ! -e classes/com/hmdp/controller'
+          docker compose -f compose.public.yaml exec -T web sh -ec 'test "$(id -u)" != 0 && test ! -e /srv/guide/login.html && test ! -e /srv/guide/imgs/blogs/blog1.jpg'
+          python3 scripts/public_smoke.py
+      - if: failure()
+        run: docker compose -f compose.public.yaml logs --tail 50
+      - if: always()
+        run: docker compose -f compose.public.yaml down

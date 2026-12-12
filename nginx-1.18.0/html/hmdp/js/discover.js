@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  const demo = document.querySelector('meta[name="hmdp-mode"][content="public-demo"]') ? HmdpPublicDemo : null;
   const $ = id => document.getElementById(id);
   const tag = (type, text, cls) => {
     const node = document.createElement(type);
@@ -33,7 +34,7 @@
     const el = new Image();
     el.alt = alt;
     el.loading = "lazy";
-    el.src = src;
+    el.src = demo ? demo.localImage(src) || "imgs/icons/default-icon.png" : src;
     el.onerror = () => {
       el.onerror = null;
       el.src = el.closest(".byline") ? "imgs/icons/default-icon.png" : $("still").src;
@@ -41,15 +42,17 @@
     return el;
   }
   const token = () => {
+    if (demo) return "";
     try { return sessionStorage.getItem("token") || ""; } catch (_) { return ""; }
   };
   if (token()) {
     $("account").href = $("mobileAccount").href = "info.html";
     $("account").querySelector("span").textContent = "我的";
-  } else {
+  } else if (!demo) {
     $("publish").href = $("mobilePost").href = "login.html?returnTo=blog-edit.html";
   }
   async function api(path, method = "GET") {
+    if (demo) return demo.request(path);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     try {
@@ -77,13 +80,20 @@
   // The covers are editorial links to the included public journal entries.
   const thumbs = Array.from(document.querySelectorAll(".thumbnails button"));
   const stories = [
-    [4, "西餐", "花园里的", "战斧牛排", "延安路的花园餐厅，藏着一顿炭火与鲜花相伴的晚餐。"],
-    [5, "港式小馆", "一碗地道的", "黯然销魂饭", "叉烧、溏心蛋和热米饭，在乐堤港吃一口老港味。"],
+    [4, "西餐", "花园里的", "战斧牛排", demo ? "在乐堤港的花园露台，等炭火和晚风一起上桌。" : "延安路的花园餐厅，藏着一顿炭火与鲜花相伴的晚餐。"],
+    [5, "港式小馆", "一碗地道的", "黯然销魂饭", demo ? "两颗煎蛋、一碗叉烧，在大关吃一口老港味。" : "叉烧、溏心蛋和热米饭，在乐堤港吃一口老港味。"],
     [6, "户外体验", "这个周末", "去骑马", "换上骑靴，从马背上看杭州的周末。"]
-  ].map(([id, category, a, b, text], index) => ({
-    id, category, a, b, text, photo: thumbs[index].firstElementChild,
-    title: a + b, img: thumbs[index].firstElementChild.getAttribute("src")
-  }));
+  ].map(([id, category, a, b, text], index) => {
+    const thumb = thumbs[index].firstElementChild;
+    const img = thumb.getAttribute("src");
+    // WebGL rasterizes an SVG at the displayed element size. Keep it independent of the tiny thumbnail.
+    let photo = thumb;
+    if (img.endsWith(".svg")) {
+      photo = new Image();
+      photo.src = thumb.src;
+    }
+    return { id, category, a, b, text, photo, title: a + b, img };
+  });
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const effects = !motion.matches && window.CoverFX ? CoverFX.mount($("lens")) : null;
   let current = 0, pending = 0, serial = 0, started = 0, elapsed = 0, raf = 0;
@@ -164,7 +174,7 @@
     schedule();
   }).observe($("cover"));
 
-  const bookmarkKey = "heima.saved.notes.v1";
+  const bookmarkKey = demo ? "heima.demo.saved.v1" : "heima.saved.notes.v1";
   let saved = [];
   try {
     const stored = JSON.parse(localStorage.getItem(bookmarkKey));
@@ -218,7 +228,8 @@
     const key = $("query").value.trim();
     const box = $("matches"), id = ++searchId;
     clearTimeout(searchTimer);
-    $("ask").href = key ? "ai.html?question=" + encodeURIComponent(key) : "ai.html";
+    const ask = demo ? "ai.html#question=" : "ai.html?question=";
+    $("ask").href = key ? ask + encodeURIComponent(key) : "ai.html";
     box.replaceChildren();
     if (!key) {
       box.append(tag("p", "试试这些关键词"));
@@ -241,8 +252,8 @@
           row.append(tag("span", shop.area || "杭州"), icon("go"));
           box.append(row);
         });
-      } catch (_) {
-        if (id === searchId) box.replaceChildren(tag("p", "暂时无法加载搜索建议，按回车前往商户列表。"));
+      } catch (error) {
+        if (id === searchId) box.replaceChildren(tag("p", demo ? error.message : "暂时无法加载搜索建议，按回车前往商户列表。"));
       }
     }, 230);
   }
@@ -327,10 +338,13 @@
       const save = button("bookmark", "收藏笔记", () => toggleSave(post), "circle save");
       save.dataset.save = post.id;
       const meta = tag("div", "", "byline");
-      const heart = button("heart", "点赞", () => like(post, heart));
-      heart.setAttribute("aria-pressed", !!post.isLike);
-      heart.append(tag("span", post.liked || "0"));
-      meta.append(image(post.icon || "imgs/icons/default-icon.png"), tag("span", post.name || "匿名用户"), heart);
+      meta.append(image(post.icon || "imgs/icons/default-icon.png"), tag("span", post.name || "匿名用户"));
+      if (!demo) {
+        const heart = button("heart", "点赞", () => like(post, heart));
+        heart.setAttribute("aria-pressed", !!post.isLike);
+        heart.append(tag("span", post.liked || "0"));
+        meta.append(heart);
+      }
       card.append(picture, save, link(post.title, url, "title"), meta);
       return card;
     }));
@@ -352,8 +366,8 @@
       $("more").hidden = ended;
       if (notes.size) renderNotes();
       else $("posts").replaceChildren(tag("p", "暂时还没有公开笔记。", "status"));
-    } catch (_) {
-      const line = tag("p", "笔记暂时无法加载。", "status");
+    } catch (error) {
+      const line = tag("p", demo ? error.message : "笔记暂时无法加载。", "status");
       const retry = tag("button", "重新加载");
       retry.onclick = load;
       line.append(retry);

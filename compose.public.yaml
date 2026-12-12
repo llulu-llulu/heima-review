@@ -1,0 +1,57 @@
+# Standalone demonstration. Do not layer this on top of compose.yaml.
+name: heima-public
+x-runtime: &runtime
+  read_only: true
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777"]
+  logging:
+    driver: json-file
+    options:
+      max-size: "4m"
+      max-file: "2"
+
+services:
+  catalog:
+    <<: *runtime
+    build:
+      context: .
+      dockerfile: deploy/public/Dockerfile
+      target: catalog
+    networks: [private]
+    mem_limit: 224m
+    pids_limit: 64
+    cpus: 0.65
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8088/healthz"]
+      interval: 10s
+      timeout: 3s
+      start_period: 5s
+      retries: 5
+
+  web:
+    <<: *runtime
+    build:
+      context: .
+      dockerfile: deploy/public/Dockerfile
+      target: web
+    networks: [ingress, private]
+    depends_on:
+      catalog:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${GUIDE_PORT:-18083}:8080"
+    mem_limit: 64m
+    pids_limit: 24
+    cpus: 0.35
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+networks:
+  private:
+    internal: true
+  ingress: {}

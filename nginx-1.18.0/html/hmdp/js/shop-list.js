@@ -9,7 +9,7 @@
   new Vue({
     el: "#app",
     data: {
-      query, search: query, typeId, customPoint, compact: false, busy: false, done: false, error: "", typeError: "",
+      publicDemo: ShopGuide.publicDemo, query, search: query, typeId, customPoint, compact: false, busy: false, done: false, error: "", typeError: "",
       sort: !query && (params.get("near") === "1" || customPoint) ? "distance" : "default",
       shops: [], types: [], page: 1, revision: 0
     },

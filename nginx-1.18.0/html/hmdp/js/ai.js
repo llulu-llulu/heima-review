@@ -1,5 +1,6 @@
 (function () {
   "use strict";
+  const demo = document.querySelector('meta[name="hmdp-mode"][content="public-demo"]') ? HmdpPublicDemo : null;
 
   const modes = {
     ask: {
@@ -53,6 +54,7 @@
   }
 
   function getToken() {
+    if (demo) return "";
     try {
       return sessionStorage.getItem("token") || localStorage.getItem("token") ||
         sessionStorage.getItem("hmdp-token") || localStorage.getItem("hmdp-token") || "";
@@ -62,6 +64,7 @@
   }
 
   function updateAccount() {
+    if (demo) return;
     const signedIn = !!getToken() && !expired;
     $("loginStatus").href = signedIn ? "info.html" : "login.html?returnTo=ai.html";
     $("loginStatus").textContent = signedIn ? "个人中心" : "登录";
@@ -79,7 +82,7 @@
       panel.hidden = item !== tab;
       panel.querySelectorAll("input,textarea").forEach(input => { input.disabled = panel.hidden; });
     });
-    fields.shopId.required = current === "copy";
+    if (!demo) fields.shopId.required = current === "copy";
     $("filters").hidden = !mode.filters;
     $("fields").hidden = !mode.filters || $("filters").getAttribute("aria-expanded") !== "true";
     fields.limit.disabled = fields.typeId.disabled = !mode.filters;
@@ -122,6 +125,7 @@
   }
 
   async function requestAi(path, body) {
+    if (demo) return demo.request(path, body);
     const token = getToken();
     if (!token || expired) throw new Error("请先登录，再使用 AI 生活助手。");
     const controller = new AbortController();
@@ -224,6 +228,7 @@
     if (data.reasons) data.reasons.forEach(reason => result.append(element("small", reason)));
     if (data.riskTips) result.append(element("small", data.riskTips.join("。")));
     renderReferences(data.references, data.evidence);
+    if (demo) return;
     const info = [
       data.model,
       data.latencyMs != null && data.latencyMs + " ms",
@@ -247,7 +252,7 @@
       result.append(element("span", "正在整理回答，请稍候…"));
     } else if (mode.error) {
       const warning = element("div", mode.error, "warning");
-      if (!getToken() || expired) {
+      if (!demo && (!getToken() || expired)) {
         const link = element("a", "去登录 →");
         link.href = "login.html?returnTo=ai.html";
         warning.append(link);
@@ -299,6 +304,17 @@
       if (mode === modes[current]) render();
     }
   };
+
+  if (demo) {
+    const question = new URLSearchParams(location.hash.slice(1)).get("question") ||
+      new URLSearchParams(location.search).get("question");
+    if (question) {
+      $("shopQuestion").value = question.slice(0, $("shopQuestion").maxLength);
+      history.replaceState(null, "", location.pathname);
+    }
+    selectTab(tabs[0]);
+    return;
+  }
 
   // Keep the active question across the same-tab login round trip, never auto-submit.
   const draftKey = "hmdp-assistant-draft";

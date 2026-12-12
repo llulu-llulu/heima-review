@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  const demo = document.querySelector('meta[name="hmdp-mode"][content="public-demo"]') ? HmdpPublicDemo : null;
   const $ = selector => document.querySelector(selector);
   const id = new URLSearchParams(location.search).get("id");
   const validId = value => /^[1-9]\d*$/.test(value);
@@ -10,7 +11,9 @@
   const like = $("#like");
   let token = "";
   let timer;
-  try { token = sessionStorage.getItem("token") || ""; } catch (_) {}
+  if (!demo) {
+    try { token = sessionStorage.getItem("token") || ""; } catch (_) {}
+  }
 
   function element(tag, text, className) {
     const node = document.createElement(tag);
@@ -27,6 +30,7 @@
   }
 
   function setAccount() {
+    if (demo) return;
     account.href = token ? "info.html" : login;
     account.textContent = token ? "我的" : "登录";
   }
@@ -41,6 +45,7 @@
   }
 
   async function request(path, method = "GET") {
+    if (demo) return (await demo.request(path)).data;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
     try {
@@ -69,6 +74,7 @@
 
   function imageUrl(path) {
     if (!path || !path.trim()) return "";
+    if (demo) return demo.localImage(path.trim());
     try {
       const url = new URL(path, location.href);
       return /^https?:$/.test(url.protocol) ? url.href : "";
@@ -207,7 +213,7 @@
       }
     }
     $("#author").append(avatar(blog.icon, name), byline);
-    if (validId(blog.userId)) $("#author").href = "other-info.html?id=" + blog.userId;
+    if (!demo && validId(blog.userId)) $("#author").href = "other-info.html?id=" + blog.userId;
   }
 
   async function renderShop(shopId) {
@@ -223,8 +229,8 @@
         shop.avgPrice != null && "人均 ¥" + shop.avgPrice,
         shop.area
       ].filter(Boolean).join(" · ");
-    } catch (_) {
-      $("#shop small").textContent = "暂时无法载入店铺资料";
+    } catch (error) {
+      $("#shop small").textContent = demo ? error.message : "暂时无法载入店铺资料";
     }
   }
 
@@ -255,7 +261,7 @@
     like.hidden = false;
   }
 
-  like.onclick = async () => {
+  if (!demo) like.onclick = async () => {
     if (!token) return location.assign(login);
     like.disabled = true;
     try {
@@ -343,7 +349,7 @@
         const page = Number.isSafeInteger(from) && from > 1 ? from : 1;
         const feed = await request("/blog/hot?current=" + page);
         blog = feed.find(item => String(item.id) === id);
-        if (!blog) return fail("这篇笔记未在热门列表中，登录后可查看详情。", "登录后继续", login);
+        if (!demo && !blog) return fail("这篇笔记未在热门列表中，登录后可查看详情。", "登录后继续", login);
       }
       if (!blog) return fail("没有找到这篇笔记。", "回到首页", "index.html");
       errorBox.hidden = true;
@@ -351,10 +357,12 @@
       $("#copy").hidden = false;
       renderGallery(blog.images);
       renderBody(blog);
-      renderLikes(blog);
       renderShop(blog.shopId);
-      renderReaders();
-      initFollow(blog.userId);
+      if (!demo) {
+        renderLikes(blog);
+        renderReaders();
+        initFollow(blog.userId);
+      }
       new ResizeObserver(progress).observe(document.body);
       window.addEventListener("scroll", progress, { passive: true });
     } catch (error) {

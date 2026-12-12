@@ -1,0 +1,12 @@
+# Use a dedicated hostname. Do not route to the development web or API port.
+{$GUIDE_DOMAIN:guide.example.com} {
+    encode zstd gzip
+    request_body {
+        max_size 4KB
+    }
+    reverse_proxy 127.0.0.1:{$GUIDE_PORT:18083} {
+        header_up -Cookie
+        header_up -Authorization
+        header_up X-Demo-Client {remote_host}
+    }
+}

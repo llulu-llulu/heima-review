@@ -1,0 +1,60 @@
+/* Loaded only by the read-only image. Avoid flashing private controls before scripts run. */
+#account, #publish, #mobilePost, #mobileAccount, #profile, #like, #follow,
+#loginStatus, #loginNotice, #tab-copy, #tab-chat, #assistant #copy, #chatbox, .ticket .buy {
+  display: none !important;
+}
+.demo-label {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  border-radius: 50px;
+  padding: 7px 13px;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 500;
+  letter-spacing: .03em;
+  white-space: nowrap;
+  color: #7e331c;
+  background: #f9e8dc;
+}
+.demo-label span { white-space: pre }
+.demo-label::before {
+  content: "";
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  margin-right: 7px;
+  background: #ff592b;
+}
+#masthead:not(.compact) .demo-label, .sky .demo-label {
+  color: #fff;
+  border: 1px solid #ffebe661;
+  background: #37211b80;
+}
+.sky .demo-label { margin-left: auto }
+.desk .demo-source {
+  margin: 20px 0 0;
+  color: #9b3715;
+  line-height: 1.6;
+  font-size: 14px;
+  font-weight: 500;
+}
+.desk .demo-source + #assistant textarea { margin-top: 6px }
+#author:not([href]) { cursor: default; color: inherit }
+@media (max-width: 1000px) {
+  .demo-label span { display: none }
+}
+@media (max-width: 600px) {
+  .demo-label { font-size: 11px; padding: 6px 9px }
+  .demo-label::before { margin-right: 5px }
+  .desk .demo-source { font-size: 13px; margin-top: 15px }
+  .desk [role=tab] { flex-direction: row; height: 56px; font-size: 14px; gap: 7px }
+}
+@media (max-width: 425px) {
+  .bar .return { display: none }
+  .bar .assistant { margin-left: auto }
+}
+@media (max-width: 355px) {
+  #masthead .city { display: none }
+  .bar .assistant .glyph { display: none }
+}

@@ -1,5 +1,6 @@
 /* Shared, shop-only components. The old mobile views keep their own styles and API client. */
 const ShopGuide = (() => {
+  const demo = document.querySelector('meta[name="hmdp-mode"][content="public-demo"]') ? HmdpPublicDemo : null;
   const icons = {
     back: "M20 12H4m7-7-7 7 7 7",
     arrow: "M4 12h16m-7-7 7 7-7 7",
@@ -25,6 +26,9 @@ const ShopGuide = (() => {
   });
   Vue.component("guide-bar", {
     props: ["section"],
+    mounted() {
+      if (demo) demo.badge(this.$el.querySelector(".bar"));
+    },
     template: `
     <header><div class="wrap bar">
       <a class="brand" href="index.html">
@@ -61,7 +65,7 @@ const ShopGuide = (() => {
   function photos(shop) {
     const samples = (localPhotos[shop.name] || []).map(path => "imgs/blogs/" + path + ".jpg");
     const gallery = (shop.images || "").split(",").map(url => url.trim())
-      .filter(url => /^(?:https?:\/\/|\/imgs\/)/i.test(url));
+      .filter(url => demo ? demo.localImage(url) : /^(?:https?:\/\/|\/imgs\/)/i.test(url));
     return Array.from(new Set([...samples, ...gallery]));
   }
 
@@ -89,6 +93,7 @@ const ShopGuide = (() => {
   }
 
   async function request(path, method = "GET") {
+    if (demo) return (await demo.request(path)).data;
     const headers = {};
     let token;
     try { token = sessionStorage.getItem("token"); } catch (_) {}
@@ -123,5 +128,5 @@ const ShopGuide = (() => {
     }
   }
   const score = shop => shop.score ? (Number(shop.score) / 10).toFixed(1) : "暂无评分";
-  return { photos, request, score };
+  return { photos, request, score, publicDemo: !!demo };
 })();
