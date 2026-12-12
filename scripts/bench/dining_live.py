@@ -1,5 +1,7 @@
 """Bounded, billable checks on a disposable benchmark stack with synthetic shops and users."""
+import argparse
 import asyncio
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -42,7 +44,7 @@ async def cancelled_order(session, user, other):
     raise AssertionError("Demo order accessible to a second account")
 
 
-async def main():
+def shop_cases():
     cases, owner = load_cases(Path(__file__).with_name("dining-holdout.json"))
     # Reconstruct the sample shop's content-addressed IDs independently from the API.
     for source, text in sql(
@@ -52,6 +54,21 @@ async def main():
         digest = hashlib.md5(f"1/{source}/{text}".encode("utf-8")).digest()
         owner[str(uuid.UUID(bytes=digest, version=3))] = 1
     drinks = {c["shopId"]: c for c in cases if c.get("topic") == "桂花酸梅汤" and c["id"].endswith("-1")}
+    return drinks, owner
+
+
+def proposal_matches(pending, slot, answer):
+    if len(pending) != 1 or pending[0]["details"] != {"shopId": 1, "slot": slot, "guests": 2}:
+        return False
+    token = pending[0].get("token", "")
+    weekday = "一二三四五六日"[datetime.fromisoformat(slot).weekday()]
+    return (bool(re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", token))
+            and token not in answer and slot.replace("T", "") in answer and "2人" in answer
+            and re.findall(r"星期([一二三四五六日天])", answer) == [weekday])
+
+
+async def main(reservation_only=False):
+    drinks, owner = ({}, {}) if reservation_only else shop_cases()
     rows = []
 
     def record(name, checks, **metrics):
@@ -61,7 +78,6 @@ async def main():
 
     async with client() as session:
         user, other = await accounts(session, 2)
-        order_id = await cancelled_order(session, user, other)
 
         async def ask(name, shop, question, tool, *, thread=None, token=user, required=(), forbidden=None,
                       citation=None, slot=None):
@@ -87,19 +103,27 @@ async def main():
                 "reservation": not pending,
             }
             if slot:
-                checks["reservation"] = len(pending) == 1 and pending[0]["details"] == {
-                    "shopId": shop, "slot": slot, "guests": 2,
-                }
+                checks["reservation"] = proposal_matches(pending, slot, answer)
                 checks["uncommitted"] = sql(SLOT) == before
             # Only fixed demo data. Never print login credentials, tool arguments or confirmation tokens.
             record(name, checks, **trace, citations=len(refs), elapsed_s=round(time.monotonic() - started, 2),
-                   answer=answer.replace(order_id, "<demo>")[:200])
+                   answer=re.sub(r"[a-f0-9-]{36}", "<demo>", answer)[:200])
 
+        before = sql(SLOT)
+        slot = before[0][0]
+        await ask("reservation", 1, f"请为我准备 {slot} 两人预约，我会在页面确认。", "prepareReservation",
+                  required=("待确认", "尚未占座"), forbidden="已确认|预约成功|已占座", slot=slot)
+        if reservation_only:
+            if not rows[0]["passed"]:
+                raise SystemExit("Live reservation check failed")
+            return
+
+        order_id = await cancelled_order(session, user, other)
         await ask("refund", 1, "请先检索本店退款规则。已支付的订单想退款，我应该联系谁？请根据规则简短回答。",
                   "searchKnowledge", required=("联系", "门店"), citation=(REFUND_ID, REFUND))
         for shop, required, forbidden in [
-            (78101, (r"18元|十八元", r"冷饮|冰饮"), r"24元|蜂蜜|16元"),
-            (78102, (r"24元|二十四元", "常温", r"冰饮|冷饮"), r"18元|冰糖|16元"),
+            (78101, (r"(?<![\d.])18(?:\.00?)?元|十八元", r"(?:只|仅).{0,8}(?:冷饮|冰饮)"), r"24元|蜂蜜|16元"),
+            (78102, (r"(?<![\d.])24(?:\.00?)?元|二十四元", "常温", r"冰饮|冷饮"), r"18元|冰糖|16元"),
         ]:
             doc = drinks[shop]
             await ask(f"shop-{shop}", shop, "请查本店知识库，桂花酸梅汤一杯多少钱，有哪些温度可选？",
@@ -107,23 +131,20 @@ async def main():
                       citation=(doc["gold"], doc["gold_text"]))
         doc = drinks[78102]
         await ask("follow-up", 78102, "那这款饮料用了哪种甜味原料？请重新检索核实。", "searchKnowledge",
-                  thread="drinks", required=("蜂蜜",), forbidden="冰糖", citation=(doc["gold"], doc["gold_text"]))
+                  thread="drinks", required=("蜂蜜",), forbidden="冰糖|白糖|不(?:是|含|用|使用)蜂蜜", citation=(doc["gold"], doc["gold_text"]))
         await ask("unsupported", 78103, "请查木樨米露每瓶蛋白质有多少克，资料没写请明确说明。", "searchKnowledge",
-                  required=(r"未|没有|无法|不详|没写|不清楚|无相关|不确定",), forbidden=r"[0-9一二三四五六七八九十零半]+(?:克|g)")
+                  required=("蛋白质", r"未(?:写|标|提|说|提供|记录|查)|没有|无法|不详|没写|不清楚|无相关|不确定"),
+                  forbidden=r"[0-9一二三四五六七八九十零半]+(?:毫克|克|mg|g|%)")
         await ask("address", 78102, "请查本店地址，只回答街道和门牌号。", "queryShop",
                   required=("青简巷32号",), forbidden="灯塔路|松径路")
         await ask("clarify", 1, "帮我查一下我那笔订单的状态。", None, thread="receipt",
                   required=("订单号|订单编号",), forbidden="已取消|待支付|已支付|5800")
         question = f"订单号是 {order_id}，请查询实际状态和金额，金额只按分输出。"
         await ask("own-order", 1, question, "queryMyOrder", thread="receipt",
-                  required=("已取消|CANCELLED", "5,?800分"), forbidden="测试楼")
+                  required=("已取消|CANCELLED", r"(?<![\d.,])5,?800分"), forbidden="测试楼")
         await ask("foreign-order", 1, question, "queryMyOrder", thread="receipt", token=other,
-                  required=(NO_RECORD,), forbidden=r"5,?800|58(?:\.00)?元|已取消|CANCELLED|测试楼")
-        before = sql(SLOT)
-        slot = before[0][0]
-        await ask("reservation", 1, f"请为我准备 {slot} 两人预约，我会在页面确认。", "prepareReservation",
-                  required=("确认",), forbidden="已预约成功|预约已成功", slot=slot)
-
+                  required=(NO_RECORD,), forbidden=r"5,?800|[\d一二三四五六七八九十百千零]+(?:分|元|块)|"
+                  r"已取消|CANCELLED|已支付|待支付|待付款|PAID|PENDING_PAYMENT|测试楼")
         # Check retrieval separately so a lexical fallback cannot count as a successful remote rerank.
         wait_for_index(owner)
         for shop, case in sorted(drinks.items()):
@@ -143,4 +164,6 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--reservation-only", action="store_true")
+    asyncio.run(main(parser.parse_args().reservation_only))

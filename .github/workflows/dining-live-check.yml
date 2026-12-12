@@ -29,10 +29,10 @@ jobs:
       - name: Start live chat with isolated keyword search and background indexing
         env:
           DASHSCOPE_API_KEY: ${{ secrets.DASHSCOPE_API_KEY || secrets.DINING_AI_KEY || secrets.BAILIAN_API_KEY || secrets.ALIYUN_BAILIAN_API_KEY }}
-          BENCH_INDEX: 'true'
+          BENCH_INDEX: ${{ !contains(github.event.head_commit.message, '[reservation-only]') }}
           DINING_RETRIEVAL_MODE: bm25
         run: |
           test -n "$DASHSCOPE_API_KEY" || { echo "::error::Missing Bailian API key"; exit 1; }
           docker compose -f docker-compose.yml -f scripts/bench/compose.yml up -d --build --wait --wait-timeout 240
-      - name: Validate ten support turns and three cross-shop retrieval cases
-        run: python3 scripts/bench/dining_live.py
+      - name: Validate support replies and tool results
+        run: python3 scripts/bench/dining_live.py ${{ contains(github.event.head_commit.message, '[reservation-only]') && '--reservation-only' || '' }}

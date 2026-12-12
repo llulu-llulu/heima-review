@@ -136,7 +136,17 @@ flowchart TD
 
 ## 开发验证
 
-[百炼客服单次验收](../.github/workflows/dining-live-check.yml)使用临时门店和真实对话模型，关闭索引和向量检索。脚本只提一个退款问题，检查答复、门店政策引用和预约提案。一次问答最多调用四次聊天模型，会消耗额度。工作流进入默认分支后可手动运行。在 `codex/dining-order-history` 分支上，只有改动该工作流文件且提交消息包含 `[live-dining]` 的推送才会自动运行。
+[百炼在线验收](../.github/workflows/dining-live-check.yml)在全新的容器中运行，使用合成顾客、模拟订单和[三家门店的固定资料](../scripts/bench/dining-holdout.json)。执行会消耗聊天、向量化和重排额度。工作流进入默认分支后可手动运行。在 `codex/dining-order-history` 上，只有改动该工作流文件且提交消息包含 `[live-dining]` 的推送才会自动执行。若同时包含 `[reservation-only]`，只验证一次预约对话并关闭后台索引。
+
+| 验收项 | 通过条件 |
+| --- | --- |
+| 退款、同名饮品与追问 | 引用本店原文，区分两店的价格、温度和配料。跨店复用会话编号 |
+| 营养数据缺失与地址 | 缺少蛋白质含量时明确说明，不编造克数。地址和门牌号须正确 |
+| 订单归属 | 缺订单号时追问。本人查到已取消及 5800 分，换账号后查不到金额和状态 |
+| 预约 | 只生成两人待确认提案，核对日期、星期、时间、人数和确认令牌，座位数和预约记录不变 |
+| 三店向量检索与重排 | 三家店各查一次同名商品。命中本店首条，核对 Qdrant 召回和百炼重排实际完成，降级单列为失败 |
+
+前四项共 10 回合，以 BM25 提供知识，每回合最多调用 4 次聊天模型。仅开启 `DINING_BENCHMARK_ENABLED=true` 时，聊天响应中的 `benchmark` 才返回成功模型调用次数及已分派的工具名。工具名包括被业务拒绝的查询。快捷答复计为零次，无法通过在线验收。额外的 3 个检索用例单独评估向量路径。请勿在生产环境开启评测接口。
 
 [功能检查工作流](../.github/workflows/dining-check.yml)先用 JDK 11、Maven 运行后端测试并构建 JAR，再启动临时容器。订单测试使用 H2 的 MySQL 兼容模式和模拟的 Redis 脚本结果。仅做单元测试可运行 `mvn -f hm-dianping/pom.xml test`。
 
@@ -151,13 +161,17 @@ flowchart TD
   export COMPOSE_PROJECT_NAME="dining-check-$(date +%s)"
   trap 'docker compose -f docker-compose.yml -f scripts/dining-ci.compose.yml down' EXIT
   docker compose -f docker-compose.yml -f scripts/dining-ci.compose.yml up -d --build --wait --wait-timeout 240
+  python3 -m pip install aiohttp==3.11.18
   python3 scripts/dining-smoke.py
+  python3 scripts/bench/dining_order_checks.py
 )
 ```
 
 [冒烟脚本](../scripts/dining-smoke.py)通过 Nginx 调用后端，使用真实 MySQL、Redis、RocketMQ 和 Qdrant。测试栈的 `Dockerfile.ci` 直接复制本机打包的 JAR，更改 Java 代码后需重新执行 `verify`。子 Shell 退出时会停止测试服务，保留测试卷供排查。
 
-如需一并验证页面，先用 `python3 -m pip install playwright` 与 `python3 -m playwright install chromium` 准备浏览器。将上述子 Shell 中的测试命令替换为 `python3 scripts/dining-smoke.py --browser`。脚本使用另一个测试账号下单并取消 6 次，在 390 和 1200 像素宽度下检查自动查单、详情、状态筛选、翻页和空列表。可用 `CHROMIUM_PATH` 指向已安装的 Chromium。若通过 Compose 覆盖了 Nginx 的宿主机端口，设置 `DINING_TEST_PORT` 与之匹配。
+[订单并发测试](../scripts/bench/dining_order_checks.py)在冒烟检查之后运行，使用 8 个独立账号。它核对重复提交、跨账号访问、双商品库存争抢、支付与取消互斥，以及订单列表与实际归属。检查等待事件表清空，再核对 Redis 预留和 MySQL 库存。支付采用模拟接口，可能留下已支付测试订单。每次重跑须用新测试卷。
+
+如需一并验证页面，先用 `python3 -m pip install playwright` 与 `python3 -m playwright install chromium` 准备浏览器。将上述子 Shell 中的冒烟命令替换为 `python3 scripts/dining-smoke.py --browser`。脚本使用另一个测试账号下单并取消 6 次，在 390 和 1200 像素宽度下检查自动查单、详情、状态筛选、翻页和空列表。可用 `CHROMIUM_PATH` 指向已安装的 Chromium。若通过 Compose 覆盖了 Nginx 的宿主机端口，设置 `DINING_TEST_PORT` 与之匹配。
 
 - [发布验证报告](dining-release-validation.md)记录 Broker 故障、死信重放、双实例缓存失效和跨门店多轮引用测试。
 - [交易与检索基线](dining-benchmark-2026-12-08.md)列出测试环境、库存对账及 200 题检索结果。

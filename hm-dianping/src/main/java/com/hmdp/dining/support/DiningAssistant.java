@@ -10,6 +10,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @Service
@@ -95,15 +97,16 @@ public class DiningAssistant {
             return remember(key, input, reply.answer, reply.references, List.of(), 0, List.of());
         }
         List<Object> references=new ArrayList<>();
-        List<Object> pending=new ArrayList<>();
+        Reservations reservations=new Reservations(question);
         List<String> invoked=benchmarkEnabled ? new ArrayList<>() : List.of();
         for(int round=0;round<4;round++) {
             JsonNode message=model.chat(messages,round==3?List.of():tools());
             JsonNode calls=message.path("tool_calls");
             if(!calls.isArray() || calls.size()==0) {
-                String answer=message.path("content").asText("");
+                String answer=reservations.pending.isEmpty() ? message.path("content").asText("")
+                        : reservations.summary(!references.isEmpty());
                 if(answer.isBlank()) throw new IllegalStateException("客服没有生成答复");
-                return remember(key, input, answer, references, pending, round + 1, invoked);
+                return remember(key, input, answer, references, reservations.pending, round + 1, invoked);
             }
             if(calls.size()>6 || round==3) break;
             messages.add(message);
@@ -112,7 +115,7 @@ public class DiningAssistant {
                 Object result;
                 try {
                     JsonNode args=parse(fn.path("arguments").asText("{}"));
-                    result=execute(user,shop,fn.path("name").asText(),args,references,pending,invoked);
+                    result=execute(user,shop,fn.path("name").asText(),args,references,reservations,invoked);
                 } catch(IllegalArgumentException e) { result=Map.of("error",e.getMessage()); }
                 messages.add(Map.of("role","tool","tool_call_id",call.path("id").asText(),"content",encode(result)));
             }
@@ -133,7 +136,45 @@ public class DiningAssistant {
         return response;
     }
 
-    private Object execute(long user,long shop,String name,JsonNode args,List<Object> refs,List<Object> pending,
+    // Keep reservation details authoritative even when the model also answers a shop or order question.
+    private static final class Reservations {
+        private static final DateTimeFormatter SLOT = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm（EEEE）", Locale.CHINA);
+        final String question;
+        final List<Object> pending = new ArrayList<>();
+        final StringJoiner times = new StringJoiner("\n");
+        final Set<String> facts = new LinkedHashSet<>();
+
+        Reservations(String question) { this.question = question; }
+
+        void add(String token, Map<String,Object> proposal) {
+            pending.add(Map.of("token",token,"details",proposal));
+            LocalDateTime slot = LocalDateTime.parse((String) proposal.get("slot"));
+            times.add(slot.format(SLOT) + "，" + proposal.get("guests") + " 人");
+        }
+
+        void shop(Map<String,Object> shop) {
+            if (shop.get("address") != null && question.matches("(?s).*(地址|店在哪|店的位置|门店位置|怎么走).*"))
+                facts.add("门店地址为" + shop.get("address") + "。");
+            if (shop.get("open_hours") != null && question.matches("(?s).*(营业|开门|关门|打烊).*"))
+                facts.add("营业时间为" + shop.get("open_hours") + "。");
+        }
+
+        void order(Map<String,Object> order) {
+            if (!question.contains(order.get("id").toString())) return;
+            if (question.contains("状态")) facts.add("订单状态为 " + order.get("status") + "。");
+            if (question.matches("(?s).*(金额|多少钱|合计).*")) facts.add("订单金额为 " + order.get("total_cents") + " 分。");
+        }
+
+        String summary(boolean hasReferences) {
+            StringJoiner lines = new StringJoiner("\n");
+            lines.add("预约待确认").add(times.toString()).add("尚未占座，请在页面确认所需时段。");
+            facts.forEach(lines::add);
+            if (hasReferences) lines.add("相关门店资料见下方引用。");
+            return lines.toString();
+        }
+    }
+
+    private Object execute(long user,long shop,String name,JsonNode args,List<Object> refs,Reservations reservations,
                            List<String> invoked) {
         // Record only recognized tools, including denied lookups. Never expose model-supplied arguments.
         switch(name) {
@@ -144,10 +185,13 @@ public class DiningAssistant {
                 return result;
             case "queryShop":
                 if (benchmarkEnabled) invoked.add(name);
-                return Map.of("shop",catalog.shop(shop),"slots",catalog.slots(shop));
+                Map<String,Object> store=catalog.shop(shop);
+                reservations.shop(store);
+                return Map.of("shop",store,"slots",catalog.slots(shop));
             case "queryMyOrder":
                 if (benchmarkEnabled) invoked.add(name);
                 Map<String,Object> order=orders.get(user,args.path("orderId").asText());
+                reservations.order(order);
                 return Map.of("id",order.get("id"),"status",order.get("status"),"totalCents",order.get("total_cents"));
             case "prepareReservation":
                 if (benchmarkEnabled) invoked.add(name);
@@ -157,7 +201,7 @@ public class DiningAssistant {
                 String token=UUID.randomUUID().toString();
                 Map<String,Object> proposal=Map.of("shopId",shop,"slot",slot,"guests",guests);
                 redis.opsForValue().set("dining:proposal:"+user+":"+token,encode(proposal),Duration.ofMinutes(5));
-                pending.add(Map.of("token",token,"details",proposal));
+                reservations.add(token,proposal);
                 return Map.of("status","AWAITING_CONFIRMATION","details",proposal);
             default: throw new IllegalArgumentException("不支持该工具");
         }

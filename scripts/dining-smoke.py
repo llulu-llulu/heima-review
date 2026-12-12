@@ -1,5 +1,6 @@
 """Functional check against the disposable Compose stack started by dining-check.yml."""
 import argparse
+from datetime import datetime
 import json
 import os
 import subprocess
@@ -107,7 +108,11 @@ def main():
     price = chat("番茄鸡蛋饭多少钱？")
     assert price["answer"] == "番茄鸡蛋饭售价 18 元。" and len(price["references"]) == 1
     slot = json.loads(chat("slots")["answer"])["slots"][0]["slot"]
-    proposal = chat("book " + slot)["pendingReservations"][0]
+    reply = chat("book " + slot)
+    proposal = reply["pendingReservations"][0]
+    expected_day = "星期" + "一二三四五六日"[datetime.fromisoformat(slot).weekday()]
+    assert all(s in reply["answer"] for s in ("待确认", slot.replace("T", " "), expected_day, "2 人", "尚未占座"))
+    assert proposal["token"] not in reply["answer"]
     confirm = "dining/support/reservations/" + proposal["token"] + "/confirm"
     assert not request(confirm, other, method="POST")["success"]
     booking = ok(request(confirm, user, method="POST"))
